@@ -22,9 +22,10 @@ body{background:var(--bg);color:var(--fg);font:400 11px/var(--u) var(--sans);let
 html,body,a,button,.slider{cursor:var(--cur,auto)}
 a,button{color:inherit;font:inherit;line-height:inherit;background:none;border:0;padding:0;text-decoration:none;text-align:left}
 /* hover: a solid block of the colour, text knocked out to the page white */
-a,button{transition:background-color .18s ease,color .18s ease,box-shadow .18s ease,border-color .18s ease}
+/* touch: no grey tap flash, no colour flash on press; the colour only shows where it stays (the open track) */
+a,button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+@media (hover:hover){ a,button{transition:background-color .18s ease,color .18s ease,box-shadow .18s ease,border-color .18s ease} }
 @media (hover:hover){ a:hover,button:hover{background:var(--hot);color:var(--bg);box-shadow:-5px 0 0 var(--hot),5px 0 0 var(--hot)} }
-a:active,button:active{background:var(--hot);color:var(--bg);box-shadow:-5px 0 0 var(--hot),5px 0 0 var(--hot)}
 :focus-visible{outline:1px solid var(--fg);outline-offset:3px}
 .u{text-decoration:underline;text-underline-offset:3px}
 p{margin:0}
@@ -38,9 +39,7 @@ main,footer{width:min(100%,var(--col));margin-inline:auto}
 .mast .stack{justify-items:center}
 /* the name's hover hugs each line on its own, so the shorter line gets a shorter bar */
 @media (hover:hover){ .mast a:hover{background:none;box-shadow:none} }
-.mast a:active{background:none;box-shadow:none}
 @media (hover:hover){ .mast a:hover span{background:var(--hot);box-shadow:-5px 0 0 var(--hot),5px 0 0 var(--hot)} }
-.mast a:active span{background:var(--hot);box-shadow:-5px 0 0 var(--hot),5px 0 0 var(--hot)}
 
 /* views */
 [data-view]{display:none}
@@ -64,7 +63,6 @@ body[data-at="contact"] [data-view="contact"]{display:grid;animation:view .4s ea
 .info .add,.info .msg,.info .sizes,.info .dots{grid-column:1/-1}
 .add{margin-top:var(--in);height:22px;width:50%;justify-self:center;padding:0 var(--in);border:1px solid var(--fg);text-align:center}
 @media (hover:hover){ .add:hover{border-color:var(--hot);box-shadow:none} }
-.add:active{border-color:var(--hot);box-shadow:none}
 .dots{display:flex;height:var(--u);align-items:center}
 .dots button{padding:4px 3px;display:block}
 .dots i{display:block;width:4px;height:4px;background:var(--fg);opacity:.25}
