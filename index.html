@@ -48,7 +48,8 @@ main,footer{width:min(100%,var(--col));margin-inline:auto}
 [data-view]{display:none}
 body[data-at="shop"] [data-view="shop"],
 body[data-at="about"] [data-view="about"],
-body[data-at="contact"] [data-view="contact"]{display:grid;animation:view .4s ease both}
+body[data-at="contact"] [data-view="contact"],
+body[data-at="touch"] [data-view="touch"]{display:grid;animation:view .4s ease both}
 @keyframes view{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){ [data-view]{animation:none!important} a,button,.lyr{transition:none!important} }
 
@@ -92,7 +93,15 @@ footer nav{display:flex;column-gap:var(--out)}   /* four links, then two, then t
 
 /* text pages */
 .page{row-gap:var(--u)}
-.page[data-view="about"],.page[data-view="contact"]{justify-items:center;text-align:center}
+.page[data-view="about"],.page[data-view="contact"],.page[data-view="touch"]{justify-items:center;text-align:center}
+/* stay in touch: one line, one field, one button */
+.touch{display:grid;justify-items:center;width:100%;row-gap:var(--in);margin-top:var(--u)}
+.touch .field{width:50%;height:22px;border-bottom:1px solid var(--fg)}
+/* the field is typed at 16px and scaled back to 11 so phones don't zoom in on it */
+.touch input{font:400 16px/32px var(--sans);letter-spacing:.01em;color:var(--fg);background:none;border:0;border-radius:0;padding:0;margin:0;text-align:center;outline:0;
+  width:calc(100%/.6875);height:32px;transform:scale(.6875);transform-origin:0 0;-webkit-appearance:none;appearance:none}
+.touch input::placeholder{color:var(--fg);opacity:.45}
+.touch .add{margin-top:0}
 .photo{display:block;width:100%;object-fit:cover;margin-bottom:var(--u)}
 .rows{display:grid;justify-items:inherit}
 .lines{display:grid}
@@ -129,9 +138,18 @@ footer{margin-top:var(--in);display:grid;justify-items:center;row-gap:var(--in)}
     <div class="rows"><span class="label">Email</span><span>tbd</span></div>
     <div class="rows"><span class="label">Instagram</span><span>tbd</span></div>
   </div>
+  <!-- stay in touch -->
+  <div class="page" data-view="touch">
+    <p>Leave your email and we'll write when there's something new.</p>
+    <form class="touch" id="touch" novalidate>
+      <label class="field"><input type="email" name="email" placeholder="email" autocomplete="email" inputmode="email" aria-label="Email" required></label>
+      <button type="submit" class="add">Stay in touch</button>
+      <span class="msg" role="status"></span>
+    </form>
+  </div>
 </main>
 
-<footer><nav aria-label="Pages"><a href="#contact">Contact</a><a href="#about">About</a></nav><span><svg class="peace" xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" role="img" aria-label="Peace"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.5"/><path d="M12 1.5v21M12 12l-7.4 7.4M12 12l7.4 7.4"/></g></svg> 2026</span></footer>
+<footer><nav aria-label="Pages"><a href="#contact">Contact</a><a href="#about">About</a></nav><a href="#touch">Stay in touch</a><span><svg class="peace" xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" role="img" aria-label="Peace"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.5"/><path d="M12 1.5v21M12 12l-7.4 7.4M12 12l7.4 7.4"/></g></svg> 2026</span></footer>
 
 <script>
 /* ---------- hover: a different fall colour each time ---------- */
@@ -166,7 +184,7 @@ document.addEventListener("pointerdown",e=>{
 document.addEventListener("pointerout",e=>{ if(lastHover && !lastHover.contains(e.relatedTarget)) lastHover=null; });
 
 /* ---------- views (plain #anchors, same document) ---------- */
-const VIEWS=["shop","about","contact"];
+const VIEWS=["shop","about","contact","touch"];
 function route(){
   const v=location.hash.slice(1);
   document.body.dataset.at=VIEWS.includes(v)?v:"shop";
@@ -263,6 +281,16 @@ PRODUCTS.forEach(p=>{
 
 function fmt(n){ return n.toLocaleString("cs-CZ").replace(/ /g," ")+" Kč"; }
 route();
+
+/* ---------- stay in touch ---------- */
+const SIGNUP="";   // the mailing list's form address goes here; until then nothing is collected
+document.getElementById("touch").addEventListener("submit",e=>{
+  e.preventDefault();
+  const f=e.target, m=f.querySelector(".msg"), v=f.email.value.trim();
+  if(!/^\S+@\S+\.\S+$/.test(v)){ m.textContent="That email doesn't look right"; return; }
+  if(!SIGNUP){ m.textContent="Not open yet"; return; }
+  fetch(SIGNUP,{method:"POST",mode:"no-cors",body:new FormData(f)}).then(()=>{ f.reset(); m.textContent="Peace. You're in."; }).catch(()=>{ m.textContent="Didn't go through, try again"; });
+});
 
 /* ---------- image heights snap to whole lines (square fields) ---------- */
 const U=15;
