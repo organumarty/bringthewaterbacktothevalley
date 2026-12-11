@@ -22,6 +22,7 @@ body{background:var(--bg);color:var(--fg);font:400 11px/var(--u) var(--sans);let
 html,body,a,button,.slider{cursor:var(--cur,auto)}
 a,button{color:inherit;font:inherit;line-height:inherit;background:none;border:0;padding:0;text-decoration:none;text-align:left}
 /* hover: a solid block of the colour, text knocked out to the page white */
+a,button{transition:background-color .18s ease,color .18s ease,box-shadow .18s ease,border-color .18s ease}
 a:hover,button:hover{background:var(--hot);color:var(--bg);box-shadow:-5px 0 0 var(--hot),5px 0 0 var(--hot)}   /* a little colour past the text on each side */
 :focus-visible{outline:1px solid var(--fg);outline-offset:3px}
 .u{text-decoration:underline;text-underline-offset:3px}
@@ -42,13 +43,15 @@ main,footer{width:min(100%,var(--col));margin-inline:auto}
 [data-view]{display:none}
 body[data-at="shop"] [data-view="shop"],
 body[data-at="about"] [data-view="about"],
-body[data-at="contact"] [data-view="contact"]{display:grid}
+body[data-at="contact"] [data-view="contact"]{display:grid;animation:view .4s ease both}
+@keyframes view{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){ [data-view]{animation:none!important} a,button,.lyr{transition:none!important} }
 
 /* the CD */
 .hero{margin-bottom:var(--out)}
 .listing{display:grid;justify-items:center;text-align:center}
 .listing{grid-template-columns:100%}
-.stage{--w:calc(100%/.857);width:var(--w);justify-self:start;margin:var(--u) calc((100% - var(--w))/2) 0}   /* the case itself (not its shadow) runs edge to edge with the text column */
+.stage{--w:calc(100%/.857*.85);width:var(--w);justify-self:start;margin:var(--u) calc((100% - var(--w))/2) 0}   /* centred over the text column, the case a little narrower than it */
 .slider{width:100%;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .track{display:flex;height:100%;transition:transform .55s cubic-bezier(.2,.7,.2,1)}
 .slider.drag .track{transition:none}
@@ -73,7 +76,8 @@ body[data-at="contact"] [data-view="contact"]{display:grid}
 .tracks li.on>button{background:var(--hot);color:var(--bg);box-shadow:-5px 0 0 var(--hot),5px 0 0 var(--hot)}
 .tracks .d{text-align:right}
 .lyrbox{display:none}
-.lyr{padding:var(--u) 0 0 calc(3ch + var(--u))}   /* the whole lyric, no fade, no inner scroll */
+/* lyrics slide open and shut */
+.lyr{padding:var(--u) 0 0 calc(3ch + var(--u));overflow:hidden;transition:height .45s cubic-bezier(.2,.7,.2,1),opacity .35s ease}   /* the whole lyric, no fade, no inner scroll */
 .lyr .ttl{display:none}
 .lyr .body{white-space:pre-line;padding-bottom:var(--in)}
 .listen{display:flex;justify-content:space-between;margin-top:var(--out)}
@@ -157,6 +161,7 @@ function route(){
   const v=location.hash.slice(1);
   document.body.dataset.at=VIEWS.includes(v)?v:"shop";
   document.querySelectorAll(".grp.open").forEach(close);
+  if(typeof closeLyrics==="function") closeLyrics(true);
 }
 addEventListener("hashchange",route);
 
@@ -186,29 +191,35 @@ const album=shopEl;   // the shop view is the grid; album parts are its direct c
 album.innerHTML=`
   <ol class="tracks txt">${TRACKS.map(([t,ms],i)=>{ const has=LYRICS[i+1]; const inner=`<span class="n">${String(i+1).padStart(2,"0")}</span><span class="t">${t}</span><span class="d">${mmss(ms)}</span>`;
     return `<li data-i="${i+1}">${has?`<button type="button" aria-expanded="false">${inner}</button>`:`<span class="row">${inner}</span>`}</li>`; }).join("")}</ol>
-  <div class="lyrbox"><div class="lyr txt" id="lyr" aria-live="polite"></div></div>
   <nav class="listen" aria-label="Listen">${LISTEN}</nav>`;
 
 const listEl=document.getElementById("hero");   // the CD comes first, on its own
-const lyrEl=album.querySelector("#lyr"), tl=album.querySelector(".lyrbox"), narrow={matches:true,addEventListener(){}}   /* lyrics always open in place */;
-let openI=null;
-function placeLyrics(){
-  if(narrow.matches && openI){ const li=album.querySelector(`li[data-i="${openI}"]`); li.after(lyrEl); }
-  else if(lyrEl.parentElement!==tl) tl.appendChild(lyrEl);
+const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let openLi=null;
+function shut(li,instant){
+  const b=li.querySelector("button"), d=li.querySelector(".lyr:not(.out)");
+  li.classList.remove("on"); li.style.removeProperty("--hot"); b.setAttribute("aria-expanded","false");
+  if(!d) return;
+  if(instant||calm){ d.remove(); return; }
+  d.classList.add("out"); d.style.height=d.offsetHeight+"px"; d.offsetHeight; d.style.height="0px"; d.style.opacity="0";
+  setTimeout(()=>d.remove(),520);
 }
+function show(li){
+  const b=li.querySelector("button");
+  li.classList.add("on"); b.setAttribute("aria-expanded","true");
+  li.style.setProperty("--hot",getComputedStyle(document.documentElement).getPropertyValue("--hot"));
+  const d=document.createElement("div"); d.className="lyr txt"; d.innerHTML='<div class="body"></div>'; d.firstChild.textContent=LYRICS[li.dataset.i]; li.appendChild(d);
+  if(calm) return;
+  const h=d.offsetHeight; d.style.height="0px"; d.style.opacity="0"; d.offsetHeight; d.style.height=h+"px"; d.style.opacity="1";
+  setTimeout(()=>{ if(!d.classList.contains("out")) d.style.height=""; },520);
+}
+function closeLyrics(instant){ if(openLi){ shut(openLi,instant); openLi=null; } }
 album.querySelectorAll(".tracks li").forEach(li=>{
   const b=li.querySelector("button"); if(!b) return;
-  b.onclick=()=>{
-    const i=li.dataset.i; album.querySelectorAll(".tracks li").forEach(o=>{ o.classList.remove("on"); o.style.removeProperty("--hot"); const ob=o.querySelector("button"); if(ob) ob.setAttribute("aria-expanded","false"); });
-    if(openI===i){ openI=null; lyrEl.innerHTML=""; placeLyrics(); return; }
-    openI=i; li.classList.add("on"); li.style.setProperty("--hot",getComputedStyle(document.documentElement).getPropertyValue("--hot")); b.setAttribute("aria-expanded","true");
-    lyrEl.innerHTML=`<span class="ttl">${TRACKS[i-1][0]}</span><div class="body"></div>`;
-    lyrEl.querySelector(".body").textContent=LYRICS[i];
-    lyrEl.scrollTop=0;
-    placeLyrics();
-  };
+  b.onclick=()=>{ if(openLi===li){ closeLyrics(); return; } closeLyrics(); show(li); openLi=li; };
 });
-narrow.addEventListener("change",placeLyrics);
+// leaving the page, or tapping the name on top, closes any open lyric
+document.querySelector(".mast a").addEventListener("click",()=>closeLyrics());
 
 
 PRODUCTS.forEach(p=>{
