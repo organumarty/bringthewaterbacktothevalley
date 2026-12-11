@@ -16,6 +16,10 @@
 }
 *{box-sizing:border-box}
 html,body{min-height:100%}
+/* the page is at least one screen tall and the footer sits at its bottom, so the year stays in one place on short pages */
+body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+main{flex:1 0 auto;display:flex;flex-direction:column}
+body[data-at="touch"] main,body[data-at="contact"] main{justify-content:center}   /* the newsletter sits in the middle of the screen */
 html,body{overflow-x:clip}
 body{background:var(--bg);color:var(--fg);font:400 11px/var(--u) var(--sans);letter-spacing:.01em;margin:0;
   padding:calc(var(--in) + env(safe-area-inset-top,0px)) max(var(--u),env(safe-area-inset-right,0px)) calc(var(--in) + env(safe-area-inset-bottom,0px)) max(var(--u),env(safe-area-inset-left,0px))}
@@ -89,7 +93,9 @@ body[data-at="touch"] [data-view="touch"]{display:grid;animation:view .4s ease b
 .lyr .body{white-space:pre-line;padding-bottom:var(--in)}
 .listen{display:flex;justify-content:space-between;margin-top:var(--out)}
 .peace{display:inline-block;width:9.5px;height:9.5px;vertical-align:-1px;overflow:visible;color:var(--fg)}   /* sits where the © did, same size and line weight as the type */
-footer nav{display:flex;column-gap:var(--out)}   /* four links, then two, then the year: a pyramid */
+footer nav,.pair{display:flex;justify-content:center;column-gap:var(--out)}
+.page[data-view="contact"]{row-gap:var(--in)}
+.pair{margin-top:var(--in)}   /* same rhythm as the footer rows */   /* four links, then two, then the year: a pyramid */
 
 /* text pages */
 .page{row-gap:var(--u)}
@@ -136,20 +142,20 @@ footer{margin-top:var(--in);display:grid;justify-items:center;row-gap:var(--in)}
   <!-- contact -->
   <div class="page" data-view="contact">
     <div class="rows"><span class="label">Email</span><span>tbd</span></div>
-    <div class="rows"><span class="label">Instagram</span><span>tbd</span></div>
+    <div class="rows"><span class="label">Instagram</span><span class="pair"><a href="https://www.instagram.com/artemijbirjukov/" target="_blank" rel="noopener">@artemijbirjukov</a><a href="https://www.instagram.com/dirtythepressa/" target="_blank" rel="noopener">@dirtythepressa</a></span></div>
   </div>
-  <!-- stay in touch -->
+  <!-- newsletter -->
   <div class="page" data-view="touch">
-    <p>Leave your email and we'll write when there's something new.</p>
+    <p>We'll write when there's something new.</p>
     <form class="touch" id="touch" novalidate>
       <label class="field"><input type="email" name="email" placeholder="email" autocomplete="email" inputmode="email" aria-label="Email" required></label>
-      <button type="submit" class="add">Stay in touch</button>
+      <button type="submit" class="add">Sign up</button>
       <span class="msg" role="status"></span>
     </form>
   </div>
 </main>
 
-<footer><nav aria-label="Pages"><a href="#contact">Contact</a><a href="#about">About</a></nav><a href="#touch">Stay in touch</a><span><svg class="peace" xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" role="img" aria-label="Peace"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.5"/><path d="M12 1.5v21M12 12l-7.4 7.4M12 12l7.4 7.4"/></g></svg> 2026</span></footer>
+<footer><nav aria-label="Pages"><a href="#contact">Contact</a><a href="#about">About</a></nav><a href="#touch">Newsletter</a><span><svg class="peace" xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" role="img" aria-label="Peace"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.5"/><path d="M12 1.5v21M12 12l-7.4 7.4M12 12l7.4 7.4"/></g></svg> 2026</span></footer>
 
 <script>
 /* ---------- hover: a different fall colour each time ---------- */
