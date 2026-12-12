@@ -272,7 +272,7 @@ PRODUCTS.forEach(p=>{
       <span class="name">${p.name}</span>
       ${p.sizes?`<span class="sizes">${p.sizes.map(z=>`<button type="button" aria-pressed="false" data-s="${z}">${z}</button>`).join("")}</span>`:""}
       <span>${fmt(p.price)}</span>
-      <button type="button" class="add">Buy</button>
+      <button type="button" class="add">Purchase</button>
       <span class="msg" role="status"></span>
     </div>`;
   listEl.appendChild(el);
