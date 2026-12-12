@@ -8,6 +8,7 @@ const ITEM = "btw-cd";
 const NAME = "bringthewaterbacktothevalley CD";
 const PRICE = 300;                                   // Kč
 const LIMIT = 100;                                   // copies
+const MAXQ = 10;                                     // copies per order
 const SHIP = { CZ: ["Czech Republic", 119], EU: ["EU", 229], WORLD: ["Rest of world", 289] };
 const EU = "AT BE BG HR CY DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" ");
 const zone = c => (c === "CZ" ? "CZ" : EU.includes(c) ? "EU" : "WORLD");
@@ -26,11 +27,17 @@ async function stripe(env, method, path, params) {
 
 // copies already paid for through this checkout
 async function sold(env) {
-  const r = await stripe(env, "GET", "payment_intents/search", {
-    query: `status:'succeeded' AND metadata['item']:'${ITEM}'`, limit: "1", "expand[]": "total_count",
-  });
-  if (!r.ok || typeof r.data.total_count !== "number") throw new Error("count");
-  return r.data.total_count;
+  let n = 0, page;
+  for (let i = 0; i < 5; i++) {
+    const q = { query: `status:'succeeded' AND metadata['item']:'${ITEM}'`, limit: "100" };
+    if (page) q.page = page;
+    const r = await stripe(env, "GET", "payment_intents/search", q);
+    if (!r.ok || !Array.isArray(r.data.data)) throw new Error("count");
+    for (const pi of r.data.data) n += Math.max(1, parseInt(pi.metadata?.qty, 10) || 1);
+    if (!r.data.has_more) break;
+    page = r.data.next_page;
+  }
+  return n;
 }
 
 async function onRequestGet({ env }) {
@@ -47,14 +54,15 @@ async function onRequestPost({ request, env }) {
     return json({ error: "missing_details" }, 400);
   if (d.country !== "CZ") return json({ error: "country" }, 400);   // ships within the Czech Republic only
 
-  try { if ((await sold(env)) >= LIMIT) return json({ error: "sold_out" }, 409); }
+  const qty = Math.min(MAXQ, Math.max(1, parseInt(b.qty, 10) || 1));
+  try { const left = LIMIT - (await sold(env)); if (qty > left) return json({ error: "sold_out", left: Math.max(0, left) }, 409); }
   catch { return json({ error: "unavailable" }, 502); }
 
-  const z = zone(d.country), [zoneName, ship] = SHIP[z], total = PRICE + ship;
+  const z = zone(d.country), [zoneName, ship] = SHIP[z], total = (PRICE + ship) * qty;   // shipping is charged per copy
   const p = {
     amount: String(total * 100), currency: "czk",
     "automatic_payment_methods[enabled]": "true",
-    description: `${NAME} + shipping (${zoneName})`,
+    description: `${qty} × ${NAME} + shipping (${zoneName})`,
     receipt_email: d.email,
     "shipping[name]": d.name,
     "shipping[phone]": d.phone,
@@ -62,13 +70,13 @@ async function onRequestPost({ request, env }) {
     "shipping[address][city]": d.city,
     "shipping[address][postal_code]": d.postal,
     "shipping[address][country]": d.country,
-    "metadata[item]": ITEM, "metadata[zone]": z, "metadata[shipping_czk]": String(ship), "metadata[email]": d.email, "metadata[phone]": d.phone, "metadata[newsletter]": d.news ? "yes" : "no",
+    "metadata[item]": ITEM, "metadata[qty]": String(qty), "metadata[zone]": z, "metadata[shipping_czk]": String(ship * qty), "metadata[email]": d.email, "metadata[phone]": d.phone, "metadata[newsletter]": d.news ? "yes" : "no",
   };
   if (d.line2) p["shipping[address][line2]"] = d.line2;
 
   const r = await stripe(env, "POST", "payment_intents", p);
   if (!r.ok) return json({ error: "stripe", message: r.data?.error?.message || "" }, 502);
-  return json({ clientSecret: r.data.client_secret, publishableKey: env.STRIPE_PUBLISHABLE_KEY, item: PRICE, shipping: ship, zone: zoneName, total });
+  return json({ clientSecret: r.data.client_secret, publishableKey: env.STRIPE_PUBLISHABLE_KEY, item: PRICE * qty, shipping: ship * qty, zone: zoneName, total, qty });
 }
 
 export default {

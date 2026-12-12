@@ -19,7 +19,7 @@ html,body{min-height:100%}
 /* the page is at least one screen tall and the footer sits at its bottom, so the year stays in one place on short pages */
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 main{flex:1 0 auto;display:flex;flex-direction:column}
-body[data-at="touch"] main,body[data-at="contact"] main,body[data-at="thanks"] main{justify-content:center}   /* the newsletter sits in the middle of the screen */
+body[data-at="touch"] main,body[data-at="contact"] main,body[data-at="thanks"] main,body[data-at="checkout"] main{justify-content:center}   /* the newsletter sits in the middle of the screen */
 html,body{overflow-x:clip}
 body{background:var(--bg);color:var(--fg);font:400 11px/var(--u) var(--sans);letter-spacing:.01em;margin:0;
   padding:calc(var(--in) + env(safe-area-inset-top,0px)) max(var(--u),env(safe-area-inset-right,0px)) calc(var(--in) + env(safe-area-inset-bottom,0px)) max(var(--u),env(safe-area-inset-left,0px))}
@@ -93,9 +93,10 @@ body[data-at="checkout"] [data-view="checkout"]{display:grid;animation:view .4s 
 .lyr{padding:var(--u) 0 0 calc(3ch + var(--u));overflow:hidden;transition:height .45s cubic-bezier(.2,.7,.2,1),opacity .35s ease}   /* the whole lyric, no fade, no inner scroll */
 .lyr .ttl{display:none}
 .lyr .body{white-space:pre-line;padding-bottom:var(--in)}
-.listen{display:flex;justify-content:space-between;margin-top:var(--out)}
+.listen{display:flex;justify-content:space-between;margin-top:var(--in)}   /* streaming belongs to the record, so it sits right under the tracklist */
 .peace{display:inline-block;width:9.5px;height:9.5px;vertical-align:-1px;overflow:visible;color:var(--fg)}   /* sits where the © did, same size and line weight as the type */
-footer nav,.pair{display:flex;justify-content:center;column-gap:var(--out)}
+footer nav{display:flex;justify-content:center;column-gap:var(--in)}
+.pair{display:flex;justify-content:center;column-gap:var(--out)}
 .page[data-view="contact"]{row-gap:var(--in)}
 .pair{margin-top:var(--in)}   /* same rhythm as the footer rows */   /* four links, then two, then the year: a pyramid */
 
@@ -143,6 +144,13 @@ footer nav,.pair{display:flex;justify-content:center;column-gap:var(--out)}
 .co .tot{border-top:1px solid var(--fg);padding-top:var(--u);margin-top:0}
 .addr{display:grid;row-gap:var(--u);padding-block:var(--u)}
 .addr div{display:grid}
+/* order recap: small picture, name and line price, quantity under the name */
+.rc{display:grid;grid-template-columns:60px minmax(0,1fr) auto;column-gap:var(--u);align-items:center;padding-bottom:var(--u)}
+.rc img{width:60px;height:auto;display:block}
+.rc .rt{display:grid;row-gap:0}
+.qty{display:flex;align-items:center;column-gap:8px;margin-left:-4px}
+.qty button{width:15px;text-align:center}
+.qty output{min-width:15px;text-align:center}
 .go{display:grid;justify-items:center;row-gap:var(--u);margin-top:var(--u)}
 .go .add{margin:0;width:50%}
 /* tick box: a small square that fills when ticked */
@@ -156,7 +164,8 @@ footer nav,.pair{display:flex;justify-content:center;column-gap:var(--out)}
 .pew{overflow:hidden}
 #pe{width:calc(100%/.6875);transform:scale(.6875);transform-origin:0 0}
 
-footer{margin-top:var(--in);display:grid;justify-items:center;row-gap:var(--in)}   /* contact sits midway between the links and the year */
+footer{margin-top:var(--out);display:grid;justify-items:center;row-gap:var(--u)}
+body[data-at="checkout"] footer nav{display:none}   /* contact sits midway between the links and the year */
 
 </style>
 
@@ -196,6 +205,7 @@ footer{margin-top:var(--in);display:grid;justify-items:center;row-gap:var(--in)}
     <form class="co" id="co" data-on="1" novalidate>
       <nav class="steps" aria-label="Checkout steps"><button type="button" data-go="1" aria-current="step">1 Details</button><button type="button" data-go="2" disabled>2 Shipping</button><button type="button" data-go="3" disabled>3 Payment</button></nav>
       <div data-step="1">
+        <div class="rc"><img id="co-img" alt=""><div class="rt"><span id="co-name"></span><div class="qty"><button type="button" data-q="-1" aria-label="One less">&minus;</button><output id="co-q">1</output><button type="button" data-q="1" aria-label="One more">+</button></div></div><span id="co-line"></span></div>
         <label class="f"><input type="email" name="email" placeholder="email" autocomplete="email" inputmode="email" aria-label="Email"></label>
         <label class="f"><input type="text" name="name" placeholder="full name" autocomplete="name" aria-label="Full name"></label>
         <label class="f"><input type="tel" name="phone" placeholder="phone" autocomplete="tel" inputmode="tel" aria-label="Phone"></label>
@@ -208,6 +218,7 @@ footer{margin-top:var(--in);display:grid;justify-items:center;row-gap:var(--in)}
         <label class="f"><input type="text" name="line2" placeholder="apartment, floor (optional)" autocomplete="address-line2" aria-label="Apartment, floor"></label>
         <div class="two"><label class="f"><input type="text" name="postal" placeholder="postal code" autocomplete="postal-code" aria-label="Postal code"></label><label class="f"><input type="text" name="city" placeholder="city" autocomplete="address-level2" aria-label="City"></label></div>
         <div class="sum"><span id="co-zone">Shipping</span><span id="co-ship"></span></div>
+        <div class="sum" style="padding-top:0"><span>Total</span><span id="co-sub"></span></div>
         <div class="go"><button type="button" class="add" data-next="3">Next</button><button type="button" class="bk u" data-go="1">Back</button></div>
       </div>
       <div data-step="3">
@@ -230,7 +241,7 @@ footer{margin-top:var(--in);display:grid;justify-items:center;row-gap:var(--in)}
   </div>
 </main>
 
-<footer><nav aria-label="Pages"><a href="#contact">Contact</a><a href="#about">About</a></nav><a href="#touch">Newsletter</a><span><svg class="peace" xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" role="img" aria-label="Peace"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.5"/><path d="M12 1.5v21M12 12l-7.4 7.4M12 12l7.4 7.4"/></g></svg> 2026</span></footer>
+<footer><nav aria-label="Pages"><a href="#contact">Contact</a><a href="#about">About</a><a href="#touch">Newsletter</a></nav><span><svg class="peace" xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" role="img" aria-label="Peace"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.5"/><path d="M12 1.5v21M12 12l-7.4 7.4M12 12l7.4 7.4"/></g></svg> 2026</span></footer>
 
 <script>
 /* ---------- hover: a different fall colour each time ---------- */
@@ -377,7 +388,8 @@ document.getElementById("touch").addEventListener("submit",e=>{
 /* ---------- checkout (our own pages; the card fields are Stripe's, the amount is set on the server) ---------- */
 let CHECKOUT=false;              // turns true when this host runs the checkout server; otherwise Purchase falls back to the Stripe link
 const API="/api/checkout";
-fetch(API).then(r=>r.ok?r.json():null).then(j=>{ if(j&&typeof j.left==="number") CHECKOUT=true; }).catch(()=>{});
+let LEFT=100;
+fetch(API).then(r=>r.ok?r.json():null).then(j=>{ if(j&&typeof j.left==="number"){ CHECKOUT=true; LEFT=j.left; } }).catch(()=>{});
 const EU="AT BE BG HR CY DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" ");
 const SHIP={CZ:["Czech Republic",119],EU:["EU",229],WORLD:["Rest of world",289]};
 const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
@@ -386,7 +398,9 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
   let dn; try{ dn=new Intl.DisplayNames(["en"],{type:"region"}); }catch(e){}
   const nameOf=c=>{ try{ return (dn&&dn.of(c))||c; }catch(e){ return c; } };
   const val=k=>f[k].value.trim();
-  function quote(){ const c=val("country"); if(!c){ $("co-zone").textContent="Shipping"; $("co-ship").textContent=""; return; } const [n,p]=SHIP[zoneOf(c)]; $("co-zone").textContent="Shipping"; $("co-ship").textContent=fmt(p); }
+  let qty=1; const MAXQ=10;
+  $("co-img").src=cd.imgs[0]; $("co-name").textContent=cd.name;
+  function quote(){ const p=SHIP[zoneOf(val("country"))][1]; $("co-q").textContent=qty; $("co-line").textContent=fmt(cd.price*qty); $("co-ship").textContent=fmt(p*qty); $("co-sub").textContent=fmt((cd.price+p)*qty); }
   quote();
   f.addEventListener("input",()=>{ msg.textContent=""; });
   let reached=1;
@@ -404,12 +418,12 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
   const loadStripe=()=>window.Stripe?Promise.resolve():new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="https://js.stripe.com/v3/"; s.onload=ok; s.onerror=no; document.head.appendChild(s); });
   function fit(){ const pe=$("pe"); pe.parentNode.style.height=Math.ceil(pe.offsetHeight*.6875)+"px"; }   // the card fields are drawn at 16px and scaled to 11, like the other fields
   async function start(btn){
-    const d={email:val("email"),name:val("name"),phone:val("phone"),news:f.news.checked,line1:val("line1"),line2:val("line2"),city:val("city"),postal:val("postal"),country:val("country")}, k=JSON.stringify(d);
+    const d={qty,email:val("email"),name:val("name"),phone:val("phone"),news:f.news.checked,line1:val("line1"),line2:val("line2"),city:val("city"),postal:val("postal"),country:val("country")}, k=JSON.stringify(d);
     if(k!==sig){
       btn.disabled=true; msg.textContent="One moment";
       try{
         const r=await fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:k}), j=await r.json().catch(()=>({}));
-        if(!r.ok){ msg.textContent=j.error==="sold_out"?"Sold out":"Didn't go through, try again"; return; }
+        if(!r.ok){ msg.textContent=j.error==="sold_out"?(j.left>0?"Only "+j.left+" left":"Sold out"):"Didn't go through, try again"; return; }
         await loadStripe();
         stripe=Stripe(j.publishableKey); paid=j; sig=k;
         elements=stripe.elements({clientSecret:j.clientSecret,appearance:{theme:"flat",labels:"floating",
@@ -426,7 +440,7 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
       }catch(e){ msg.textContent="Didn't go through, try again"; return; }
       finally{ btn.disabled=false; }
     }
-    $("co-item").textContent=cd.name; $("co-price").textContent=fmt(paid.item);
+    $("co-item").textContent=(paid.qty>1?paid.qty+" \u00d7 ":"")+cd.name; $("co-price").textContent=fmt(paid.item);
     $("co-zone2").textContent="Shipping"; $("co-ship2").textContent=fmt(paid.shipping); $("co-total").textContent=fmt(paid.total);
     $("co-to").replaceChildren(...[[d.name,[d.line1,d.line2].filter(Boolean).join(", "),d.postal+" "+d.city],[d.email,d.phone]].map(g=>{ const b=document.createElement("div"); b.append(...g.filter(Boolean).map(t=>{ const e=document.createElement("span"); e.textContent=t; return e; })); return b; }));
     $("co-pay").textContent="Pay "+fmt(paid.total);
@@ -434,6 +448,7 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
   }
   f.addEventListener("click",e=>{
     const b=e.target.closest("button"); if(!b||b.disabled) return;
+    if(b.dataset.q){ qty=Math.max(1,Math.min(MAXQ,Math.max(1,LEFT),qty+ +b.dataset.q)); quote(); return; }
     if(b.dataset.go){ show(+b.dataset.go); return; }
     if(b.dataset.next){ const n=+b.dataset.next, bad=check(n-1); if(bad){ if(bad[0]!==+f.dataset.on) show(bad[0]); msg.textContent=bad[1]; return; } n===3?start(b):show(n); }
   });
@@ -444,7 +459,7 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
     const {error}=await stripe.confirmPayment({elements,confirmParams:{return_url:location.origin+location.pathname+"#thanks"},redirect:"if_required"});
     b.disabled=false;
     if(error){ msg.textContent=error.message||"Payment didn't go through"; return; }
-    sig=""; f.reset(); f.country.value="CZ"; quote(); reached=1; show(1); location.hash="thanks";
+    sig=""; f.reset(); f.country.value="CZ"; qty=1; quote(); reached=1; show(1); location.hash="thanks";
   }
   f.addEventListener("submit",e=>{ e.preventDefault(); finish(); });
   // back from a bank's confirmation page: Stripe adds the result to the address
