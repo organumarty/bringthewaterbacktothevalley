@@ -255,6 +255,8 @@ async function closedFor(request, env) {
 }
 
 
+const SITE = ["/", "/index.html", "/about", "/contact", "/newsletter", "/touch", "/thanks", "/checkout"];
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
@@ -262,11 +264,15 @@ export default {
     if (pathname.startsWith("/api/admin/")) return adminApi(request, env, pathname);
     if (pathname === "/api/unlock") return request.method === "POST" ? unlock(request, env) : json({ error: "method" }, 405);
     // the site itself: closed to visitors in maintenance or locked mode
-    if (request.method === "GET" && (pathname === "/" || pathname === "/index.html")) {
+    // every page of the site is the same file: /about, /checkout and the rest all answer with it
+    const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+    if (request.method === "GET" && SITE.includes(path)) {
+      const home = path === "/" || path === "/index.html" ? request : new Request(new URL("/", request.url), request);
       const c = await closedFor(request, env);
       if (c && !c.admin) return gatePage(c.mode);
-      if (c) {   // the admin sees the real site, with a note that visitors don't
-        const r = await env.ASSETS.fetch(request), page = await r.text();
+      if (!c) { if (home !== request) return env.ASSETS.fetch(home); }
+      else {   // the admin sees the real site, with a note that visitors don't
+        const r = await env.ASSETS.fetch(home), page = await r.text();
         const note = `<a href="/admin" style="position:fixed;left:15px;bottom:15px;z-index:9">${c.mode === "locked" ? "Locked" : "Maintenance"} on</a>`;
         return html(page.replace("</body>", note + "</body>"));
       }

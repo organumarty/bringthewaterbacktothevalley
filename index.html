@@ -289,9 +289,28 @@ document.addEventListener("pointerout",e=>{ if(lastHover && !lastHover.contains(
 
 /* ---------- views (plain #anchors, same document) ---------- */
 const VIEWS=["shop","about","contact","touch","thanks","checkout"];
+// on the real site each page has a plain address (/about, /checkout); anywhere else, and for old links, the #name form still works
+const CLEAN=/^https?:$/.test(location.protocol)&&/^(localhost|(www\.)?bringthewaterbacktothevalley\.com|([a-z0-9-]+\.)?bringthewaterbacktothevalley\.pages\.dev)$/.test(location.hostname);
+const PATHS={touch:"newsletter"}, FROM={newsletter:"touch"};
+const urlOf=v=>{ v=v&&v!=="shop"?v:""; return CLEAN?"/"+(PATHS[v]||v):location.pathname+(v?"#"+v:""); };
+function viewNow(){
+  const h=location.hash.slice(1); if(VIEWS.includes(h)) return h;
+  if(CLEAN){ const p=location.pathname.replace(/^\/+|\/+$/g,""), v=FROM[p]||p; if(VIEWS.includes(v)) return v; }
+  return "shop";
+}
+function openView(v){
+  if(!CLEAN){ location.hash=v&&v!=="shop"?v:""; return; }
+  history.pushState(null,"",urlOf(v)); dispatchEvent(new Event("hashchange"));
+}
+if(CLEAN){
+  addEventListener("popstate",()=>dispatchEvent(new Event("hashchange")));
+  addEventListener("DOMContentLoaded",()=>document.querySelectorAll('a[href^="#"]').forEach(a=>{ const v=a.getAttribute("href").slice(1); if(v&&!VIEWS.includes(v)) return; a.dataset.v=v; a.setAttribute("href",urlOf(v)); }));
+  document.addEventListener("click",e=>{ if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.button) return; const a=e.target.closest("a[data-v]"); if(!a) return; e.preventDefault(); openView(a.dataset.v); });
+}
 function route(){
-  const v=location.hash.slice(1);
-  document.body.dataset.at=VIEWS.includes(v)?v:"shop";
+  const v=viewNow();
+  if(CLEAN&&location.hash) history.replaceState(null,"",urlOf(v)+location.search);
+  document.body.dataset.at=v;
   if(typeof closeLyrics==="function") closeLyrics(true);
 }
 addEventListener("hashchange",()=>{ route(); scrollTo(0,0); });   // every page opens from its top
@@ -343,7 +362,7 @@ album.querySelectorAll(".tracks li").forEach(li=>{
 // leaving the page, or tapping the name on top, closes any open lyric
 document.getElementById("home").addEventListener("click",e=>{
   e.preventDefault();
-  if(location.hash){ history.pushState(null,"",location.pathname+location.search); route(); requestAnimationFrame(snap); }
+  if(document.body.dataset.at!=="shop"){ if(CLEAN) openView(""); else { history.pushState(null,"",location.pathname+location.search); route(); requestAnimationFrame(snap); } }
   else closeLyrics();
   scrollTo({top:0,behavior:calm?"auto":"smooth"});
 });
@@ -369,7 +388,7 @@ PRODUCTS.forEach(p=>{
   listEl.appendChild(el);
   let size=null; const msg=el.querySelector(".msg");
   el.querySelectorAll(".sizes button").forEach(b=>b.onclick=()=>{ el.querySelectorAll(".sizes button").forEach(o=>o.setAttribute("aria-pressed","false")); b.setAttribute("aria-pressed","true"); size=b.dataset.s; msg.textContent=""; });
-  el.querySelector(".add").onclick=()=>{ if(p.sizes && !size){ msg.textContent="Pick a size"; return; } if(CHECKOUT){ location.hash="checkout"; return; } if(p.pay) location.href=p.pay; };   // straight to Stripe
+  el.querySelector(".add").onclick=()=>{ if(p.sizes && !size){ msg.textContent="Pick a size"; return; } if(CHECKOUT){ openView("checkout"); return; } if(p.pay) location.href=p.pay; };   // straight to Stripe
   if(!multi) return;
   // swipe between this listing's photos
   const slider=el.querySelector(".slider"), track=el.querySelector(".track"), dots=[...el.querySelectorAll(".dots i")];
@@ -401,7 +420,7 @@ document.getElementById("touch").addEventListener("submit",e=>{
 let CHECKOUT=false;              // turns true when this host runs the checkout server; otherwise Purchase falls back to the Stripe link
 const API="/api/checkout";
 let LEFT=100;
-const soldOut=()=>{ if(LEFT>0) return; const b=document.querySelector(".add"); if(b){ b.textContent="Sold out"; b.disabled=true; } if(location.hash==="#checkout") location.hash=""; };   // the run is 100 copies; the server counts paid orders
+const soldOut=()=>{ if(LEFT>0) return; const b=document.querySelector(".add"); if(b){ b.textContent="Sold out"; b.disabled=true; } if(document.body.dataset.at==="checkout") openView(""); };   // the run is 100 copies; the server counts paid orders
 fetch(API).then(r=>r.ok?r.json():null).then(j=>{ if(j&&typeof j.left==="number"){ CHECKOUT=true; LEFT=j.left; soldOut(); } }).catch(()=>{});
 const EU="AT BE BG HR CY DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" ");
 const SHIP={CZ:["Czech Republic",119],EU:["EU",229],WORLD:["Rest of world",289]};
@@ -471,16 +490,16 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
   async function finish(){
     if(!stripe||!elements) return;
     const b=$("co-pay"); b.disabled=true; msg.textContent="One moment";
-    const {error}=await stripe.confirmPayment({elements,confirmParams:{return_url:location.origin+location.pathname+"#thanks"},redirect:"if_required"});
+    const {error}=await stripe.confirmPayment({elements,confirmParams:{return_url:location.origin+urlOf("thanks")},redirect:"if_required"});
     b.disabled=false;
     if(error){ msg.textContent=error.message||"Payment didn't go through"; return; }
     if(f.news.checked) subscribe(val("email"),"checkout").catch(()=>{});
-    sig=""; f.reset(); f.country.value="CZ"; qty=1; quote(); reached=1; show(1); location.hash="thanks";
+    sig=""; f.reset(); f.country.value="CZ"; qty=1; quote(); reached=1; show(1); openView("thanks");
   }
   f.addEventListener("submit",e=>{ e.preventDefault(); finish(); });
   // back from a bank's confirmation page: Stripe adds the result to the address
   const q=new URLSearchParams(location.search);
-  if(q.get("redirect_status")){ const ok=q.get("redirect_status")==="succeeded"; history.replaceState(null,"",location.pathname+(ok?"#thanks":"#checkout")); route(); if(!ok) msg.textContent="Payment didn't go through"; }
+  if(q.get("redirect_status")){ const ok=q.get("redirect_status")==="succeeded"; history.replaceState(null,"",urlOf(ok?"thanks":"checkout")); route(); if(!ok) msg.textContent="Payment didn't go through"; }
 })();
 
 /* ---------- image heights snap to whole lines (square fields) ---------- */
