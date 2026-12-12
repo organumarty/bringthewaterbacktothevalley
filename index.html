@@ -69,7 +69,7 @@ body[data-at="thanks"] [data-view="thanks"]{display:grid;animation:view .4s ease
 .track img{flex:0 0 100%;width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
 /* title left, price right, on the same edges as the tracklist; the button spans the line below */
 .info{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--u);width:100%;margin-top:var(--u);text-align:left}
-.info .add,.info .msg,.info .sizes,.info .dots{grid-column:1/-1}
+.info .add,.info .msg,.info .sizes,.info .dots,.info .note{grid-column:1/-1}
 .add{margin-top:var(--in);height:22px;width:50%;justify-self:center;padding:0 var(--in);border:1px solid var(--fg);text-align:center}
 @media (hover:hover){ .add:hover{border-color:var(--hot);box-shadow:none} }
 .add.tap{border-color:var(--hot);box-shadow:none}
@@ -272,6 +272,7 @@ PRODUCTS.forEach(p=>{
       <span class="name">${p.name}</span>
       ${p.sizes?`<span class="sizes">${p.sizes.map(z=>`<button type="button" aria-pressed="false" data-s="${z}">${z}</button>`).join("")}</span>`:""}
       <span>${fmt(p.price)}</span>
+      <span class="note">Limited to 100 pcs</span>
       <button type="button" class="add">Purchase</button>
       <span class="msg" role="status"></span>
     </div>`;
