@@ -141,7 +141,8 @@ footer nav,.pair{display:flex;justify-content:center;column-gap:var(--out)}
 .two{display:grid;grid-template-columns:1fr 2fr;column-gap:var(--u)}
 .co .sum{padding-top:var(--u)}
 .co .tot{border-top:1px solid var(--fg);padding-top:var(--u);margin-top:0}
-.co .to{opacity:.45}
+.co .to{align-items:start}
+.addr{display:grid;text-align:right}
 .go{display:grid;justify-items:center;row-gap:var(--u);margin-top:var(--u)}
 .go .add{margin:0;width:50%}
 /* tick box: a small square that fills when ticked */
@@ -213,7 +214,7 @@ footer{margin-top:var(--in);display:grid;justify-items:center;row-gap:var(--in)}
         <div class="sum"><span id="co-item"></span><span id="co-price"></span></div>
         <div class="sum" style="padding-top:0"><span id="co-zone2"></span><span id="co-ship2"></span></div>
         <div class="sum tot"><span>Total</span><span id="co-total"></span></div>
-        <p class="to" id="co-to"></p>
+        <div class="sum to"><span>Ship to</span><span class="addr" id="co-to"></span></div>
         <div id="xp" hidden></div>
         <div class="pew"><div id="pe"></div></div>
         <div class="go"><button type="submit" class="add" id="co-pay">Pay</button><button type="button" class="bk u" data-go="2">Back</button></div>
@@ -385,7 +386,7 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
   let dn; try{ dn=new Intl.DisplayNames(["en"],{type:"region"}); }catch(e){}
   const nameOf=c=>{ try{ return (dn&&dn.of(c))||c; }catch(e){ return c; } };
   const val=k=>f[k].value.trim();
-  function quote(){ const c=val("country"); if(!c){ $("co-zone").textContent="Shipping"; $("co-ship").textContent=""; return; } const [n,p]=SHIP[zoneOf(c)]; $("co-zone").textContent="Shipping, "+n; $("co-ship").textContent=fmt(p); }
+  function quote(){ const c=val("country"); if(!c){ $("co-zone").textContent="Shipping"; $("co-ship").textContent=""; return; } const [n,p]=SHIP[zoneOf(c)]; $("co-zone").textContent="Shipping"; $("co-ship").textContent=fmt(p); }
   quote();
   f.addEventListener("input",()=>{ msg.textContent=""; });
   let reached=1;
@@ -426,8 +427,8 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
       finally{ btn.disabled=false; }
     }
     $("co-item").textContent=cd.name; $("co-price").textContent=fmt(paid.item);
-    $("co-zone2").textContent="Shipping, "+paid.zone; $("co-ship2").textContent=fmt(paid.shipping); $("co-total").textContent=fmt(paid.total);
-    $("co-to").textContent=[d.name,d.line1,d.line2,d.postal+" "+d.city,nameOf(d.country)].filter(Boolean).join(", ");
+    $("co-zone2").textContent="Shipping"; $("co-ship2").textContent=fmt(paid.shipping); $("co-total").textContent=fmt(paid.total);
+    $("co-to").replaceChildren(...[d.name,d.line1,d.line2,d.postal+" "+d.city,"Czech Republic"].filter(Boolean).map(t=>{ const e=document.createElement("span"); e.textContent=t; return e; }));
     $("co-pay").textContent="Pay "+fmt(paid.total);
     show(3); requestAnimationFrame(fit);
   }
