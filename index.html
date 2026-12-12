@@ -131,14 +131,24 @@ footer nav,.pair{display:flex;justify-content:center;column-gap:var(--out)}
 .f input,.f select{font:400 16px/calc(30px/.6875) var(--sans);letter-spacing:.01em;color:var(--fg);background:none;border:0;border-radius:0;padding:0;margin:0;outline:0;
   width:calc(100%/.6875);height:calc(30px/.6875);transform:scale(.6875);transform-origin:0 0;-webkit-appearance:none;appearance:none;display:block}
 .f input::placeholder{color:var(--fg);opacity:.45}
+/* no browser blue: autofilled fields stay white, text selection uses the hover colour */
+.f input:-webkit-autofill,.f input:-webkit-autofill:hover,.f input:-webkit-autofill:focus,.f select:-webkit-autofill,.touch input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px var(--bg) inset;box-shadow:0 0 0 1000px var(--bg) inset;-webkit-text-fill-color:var(--fg);caret-color:var(--fg);transition:background-color 99999s}
+.f input:autofill,.f select:autofill{background:var(--bg)!important}
+::selection{background:var(--hot);color:var(--bg)}
+.f select:focus,.f input:focus{outline:0}
 .f select:invalid{color:rgba(38,38,38,.45)}
 .two{display:grid;grid-template-columns:1fr 2fr;column-gap:var(--u)}
 .co .sum{padding-top:var(--u)}
 .co .tot{border-top:1px solid var(--fg);padding-top:var(--u);margin-top:0}
 .co .to{opacity:.45}
-.go{display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;margin-top:var(--u)}
-.go .add{grid-column:2;margin:0;width:100%}
-.go .bk{justify-self:start}
+.go{display:grid;justify-items:center;row-gap:var(--u);margin-top:var(--u)}
+.go .add{margin:0;width:50%}
+/* tick box: a small square that fills when ticked */
+.tick{display:flex;align-items:center;gap:8px;width:max-content;cursor:inherit}
+.tick input{position:absolute;opacity:0;width:1px;height:1px}
+.tick i{width:9px;height:9px;border:1px solid var(--fg);display:block}
+.tick input:checked+i{background:var(--fg)}
+.tick input:focus-visible+i{outline:1px solid var(--fg);outline-offset:2px}
 .co .msg{min-height:var(--u);text-align:center}
 .pew{overflow:hidden}
 #pe{width:calc(100%/.6875);transform:scale(.6875);transform-origin:0 0}
@@ -185,6 +195,8 @@ footer{margin-top:var(--in);display:grid;justify-items:center;row-gap:var(--in)}
       <div data-step="1">
         <label class="f"><input type="email" name="email" placeholder="email" autocomplete="email" inputmode="email" aria-label="Email"></label>
         <label class="f"><input type="text" name="name" placeholder="full name" autocomplete="name" aria-label="Full name"></label>
+        <label class="f"><input type="tel" name="phone" placeholder="phone" autocomplete="tel" inputmode="tel" aria-label="Phone"></label>
+        <label class="tick"><input type="checkbox" name="news"><i></i><span>Newsletter</span></label>
         <div class="go"><button type="button" class="add" data-next="2">Next</button></div>
       </div>
       <div data-step="2">
@@ -193,7 +205,7 @@ footer{margin-top:var(--in);display:grid;justify-items:center;row-gap:var(--in)}
         <label class="f"><input type="text" name="line2" placeholder="apartment, floor (optional)" autocomplete="address-line2" aria-label="Apartment, floor"></label>
         <div class="two"><label class="f"><input type="text" name="postal" placeholder="postal code" autocomplete="postal-code" aria-label="Postal code"></label><label class="f"><input type="text" name="city" placeholder="city" autocomplete="address-level2" aria-label="City"></label></div>
         <div class="sum"><span id="co-zone">Shipping</span><span id="co-ship"></span></div>
-        <div class="go"><button type="button" class="bk u" data-go="1">Back</button><button type="button" class="add" data-next="3">Next</button></div>
+        <div class="go"><button type="button" class="add" data-next="3">Next</button><button type="button" class="bk u" data-go="1">Back</button></div>
       </div>
       <div data-step="3">
         <div class="sum"><span id="co-item"></span><span id="co-price"></span></div>
@@ -201,7 +213,7 @@ footer{margin-top:var(--in);display:grid;justify-items:center;row-gap:var(--in)}
         <div class="sum tot"><span>Total</span><span id="co-total"></span></div>
         <p class="to" id="co-to"></p>
         <div class="pew"><div id="pe"></div></div>
-        <div class="go"><button type="button" class="bk u" data-go="2">Back</button><button type="submit" class="add" id="co-pay">Pay</button></div>
+        <div class="go"><button type="submit" class="add" id="co-pay">Pay</button><button type="button" class="bk u" data-go="2">Back</button></div>
       </div>
       <span class="msg" role="status"></span>
     </form>
@@ -382,7 +394,7 @@ const COUNTRIES="AD AE AF AG AI AL AM AO AR AT AU AW AZ BA BB BD BE BF BG BH BI 
     scrollTo(0,0);
   }
   function check(n){
-    if(n>=1){ if(!/^\S+@\S+\.\S+$/.test(val("email"))) return [1,"That email doesn't look right"]; if(!val("name")) return [1,"Add your name"]; }
+    if(n>=1){ if(!/^\S+@\S+\.\S+$/.test(val("email"))) return [1,"That email doesn't look right"]; if(!val("name")) return [1,"Add your name"]; if(val("phone").replace(/\D/g,"").length<6) return [1,"Add a phone number"]; }
     if(n>=2){ if(!val("country")) return [2,"Pick a country"]; if(!val("line1")||!val("city")||!val("postal")) return [2,"Fill in the address"]; }
     return null;
   }
@@ -390,7 +402,7 @@ const COUNTRIES="AD AE AF AG AI AL AM AO AR AT AU AW AZ BA BB BD BE BF BG BH BI 
   const loadStripe=()=>window.Stripe?Promise.resolve():new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="https://js.stripe.com/v3/"; s.onload=ok; s.onerror=no; document.head.appendChild(s); });
   function fit(){ const pe=$("pe"); pe.parentNode.style.height=Math.ceil(pe.offsetHeight*.6875)+"px"; }   // the card fields are drawn at 16px and scaled to 11, like the other fields
   async function start(btn){
-    const d={email:val("email"),name:val("name"),line1:val("line1"),line2:val("line2"),city:val("city"),postal:val("postal"),country:val("country")}, k=JSON.stringify(d);
+    const d={email:val("email"),name:val("name"),phone:val("phone"),news:f.news.checked,line1:val("line1"),line2:val("line2"),city:val("city"),postal:val("postal"),country:val("country")}, k=JSON.stringify(d);
     if(k!==sig){
       btn.disabled=true; msg.textContent="One moment";
       try{
@@ -400,9 +412,9 @@ const COUNTRIES="AD AE AF AG AI AL AM AO AR AT AU AW AZ BA BB BD BE BF BG BH BI 
         stripe=Stripe(j.publishableKey); paid=j; sig=k;
         elements=stripe.elements({clientSecret:j.clientSecret,appearance:{theme:"flat",labels:"floating",
           variables:{fontFamily:'"Helvetica Neue",Helvetica,Arial,sans-serif',fontSizeBase:"16px",colorPrimary:"#262626",colorText:"#262626",colorTextPlaceholder:"rgba(38,38,38,.45)",colorBackground:"#ffffff",colorDanger:"#c2185b",borderRadius:"0px",spacingGridRow:"14px"},
-          rules:{".Input":{border:"0",borderBottom:"1.45px solid #262626",boxShadow:"none",paddingLeft:"0",paddingRight:"0",backgroundColor:"#ffffff"},".Input:focus":{boxShadow:"none",borderBottom:"1.45px solid #262626",outline:"0"},".Label":{color:"rgba(38,38,38,.45)"},".Tab":{border:"1.45px solid #262626",boxShadow:"none"},".Tab--selected":{backgroundColor:"#262626",color:"#ffffff"},".Block":{boxShadow:"none",border:"0"}}}});
+          rules:{".Input":{border:"0",borderBottom:"1.45px solid #262626",boxShadow:"none",paddingLeft:"0",paddingRight:"0",backgroundColor:"#ffffff"},".Input:focus":{boxShadow:"none",borderBottom:"1.45px solid #262626",outline:"0"},".Input:autofill":{backgroundColor:"#ffffff",color:"#262626"},".Label":{color:"rgba(38,38,38,.45)"},".Tab":{border:"1.45px solid #262626",boxShadow:"none"},".Tab--selected":{backgroundColor:"#262626",color:"#ffffff"},".Block":{boxShadow:"none",border:"0"}}}});
         $("pe").textContent="";
-        const pay=elements.create("payment",{defaultValues:{billingDetails:{name:d.name,email:d.email,address:{country:d.country,postal_code:d.postal}}}});
+        const pay=elements.create("payment",{defaultValues:{billingDetails:{name:d.name,email:d.email,phone:d.phone,address:{country:d.country,postal_code:d.postal}}}});
         pay.mount("#pe"); pay.on("ready",fit); pay.on("change",fit);
         if(window.ResizeObserver) new ResizeObserver(fit).observe($("pe"));
       }catch(e){ msg.textContent="Didn't go through, try again"; return; }

@@ -42,8 +42,8 @@ async function onRequestPost({ request, env }) {
   if (!env.STRIPE_SECRET_KEY || !env.STRIPE_PUBLISHABLE_KEY) return json({ error: "not_configured" }, 500);
   let b; try { b = await request.json(); } catch { return json({ error: "bad_request" }, 400); }
   const s = k => String(b[k] ?? "").trim().slice(0, 200);
-  const d = { email: s("email"), name: s("name"), line1: s("line1"), line2: s("line2"), city: s("city"), postal: s("postal"), country: s("country").toUpperCase() };
-  if (!/^\S+@\S+\.\S+$/.test(d.email) || !d.name || !d.line1 || !d.city || !d.postal || !/^[A-Z]{2}$/.test(d.country))
+  const d = { email: s("email"), name: s("name"), phone: s("phone").slice(0, 30), news: b.news === true, line1: s("line1"), line2: s("line2"), city: s("city"), postal: s("postal"), country: s("country").toUpperCase() };
+  if (!/^\S+@\S+\.\S+$/.test(d.email) || !d.name || d.phone.replace(/\D/g, "").length < 6 || !d.line1 || !d.city || !d.postal || !/^[A-Z]{2}$/.test(d.country))
     return json({ error: "missing_details" }, 400);
 
   try { if ((await sold(env)) >= LIMIT) return json({ error: "sold_out" }, 409); }
@@ -56,11 +56,12 @@ async function onRequestPost({ request, env }) {
     description: `${NAME} + shipping (${zoneName})`,
     receipt_email: d.email,
     "shipping[name]": d.name,
+    "shipping[phone]": d.phone,
     "shipping[address][line1]": d.line1,
     "shipping[address][city]": d.city,
     "shipping[address][postal_code]": d.postal,
     "shipping[address][country]": d.country,
-    "metadata[item]": ITEM, "metadata[zone]": z, "metadata[shipping_czk]": String(ship), "metadata[email]": d.email,
+    "metadata[item]": ITEM, "metadata[zone]": z, "metadata[shipping_czk]": String(ship), "metadata[email]": d.email, "metadata[phone]": d.phone, "metadata[newsletter]": d.news ? "yes" : "no",
   };
   if (d.line2) p["shipping[address][line2]"] = d.line2;
 
