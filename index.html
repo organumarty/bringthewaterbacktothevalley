@@ -19,7 +19,9 @@ html,body{min-height:100%}
 /* the page is at least one screen tall and the footer sits at its bottom, so the year stays in one place on short pages */
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 main{flex:1 0 auto;display:flex;flex-direction:column}
-body[data-at="touch"] main,body[data-at="contact"] main,body[data-at="thanks"] main,body[data-at="checkout"] main{justify-content:center}   /* the newsletter sits in the middle of the screen */
+body[data-at="touch"] main,body[data-at="contact"] main,body[data-at="thanks"] main{justify-content:center}
+/* checkout starts at a fixed height so the step row stays put while the steps below it change length */
+body[data-at="checkout"] [data-view="checkout"]{padding-top:var(--out)}   /* the newsletter sits in the middle of the screen */
 html,body{overflow-x:clip}
 body{background:var(--bg);color:var(--fg);font:400 11px/var(--u) var(--sans);letter-spacing:.01em;margin:0;
   padding:calc(var(--in) + env(safe-area-inset-top,0px)) max(var(--u),env(safe-area-inset-right,0px)) calc(var(--in) + env(safe-area-inset-bottom,0px)) max(var(--u),env(safe-area-inset-left,0px))}
@@ -95,7 +97,7 @@ body[data-at="checkout"] [data-view="checkout"]{display:grid;animation:view .4s 
 .lyr .body{white-space:pre-line;padding-bottom:var(--in)}
 .listen{display:flex;justify-content:space-between;margin-top:var(--in)}   /* streaming belongs to the record, so it sits right under the tracklist */
 .peace{display:inline-block;width:9.5px;height:9.5px;vertical-align:-1px;overflow:visible;color:var(--fg)}   /* sits where the © did, same size and line weight as the type */
-footer nav{display:flex;justify-content:center;column-gap:var(--in)}
+footer nav{display:flex;justify-content:space-between;width:100%}   /* same edge-to-edge row as the streaming links and the checkout steps */
 .pair{display:flex;justify-content:center;column-gap:var(--out)}
 .page[data-view="contact"]{row-gap:var(--in)}
 .pair{margin-top:var(--in)}   /* same rhythm as the footer rows */   /* four links, then two, then the year: a pyramid */
@@ -164,7 +166,7 @@ footer nav{display:flex;justify-content:center;column-gap:var(--in)}
 .pew{overflow:hidden}
 #pe{width:calc(100%/.6875);transform:scale(.6875);transform-origin:0 0}
 
-footer{margin-top:var(--out);display:grid;justify-items:center;row-gap:var(--u)}
+footer{margin-top:var(--out);display:grid;justify-items:center;row-gap:var(--in)}
 body[data-at="checkout"] footer nav{display:none}   /* contact sits midway between the links and the year */
 
 </style>
