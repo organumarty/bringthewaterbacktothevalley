@@ -141,7 +141,8 @@ footer nav,.pair{display:flex;justify-content:center;column-gap:var(--out)}
 .two{display:grid;grid-template-columns:1fr 2fr;column-gap:var(--u)}
 .co .sum{padding-top:var(--u)}
 .co .tot{border-top:1px solid var(--fg);padding-top:var(--u);margin-top:0}
-.addr{display:grid;padding-top:var(--u)}
+.addr{display:grid;row-gap:var(--u);padding-block:var(--u)}
+.addr div{display:grid}
 .go{display:grid;justify-items:center;row-gap:var(--u);margin-top:var(--u)}
 .go .add{margin:0;width:50%}
 /* tick box: a small square that fills when ticked */
@@ -427,7 +428,7 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
     }
     $("co-item").textContent=cd.name; $("co-price").textContent=fmt(paid.item);
     $("co-zone2").textContent="Shipping"; $("co-ship2").textContent=fmt(paid.shipping); $("co-total").textContent=fmt(paid.total);
-    $("co-to").replaceChildren(...[d.name,[d.line1,d.line2].filter(Boolean).join(", "),d.postal+" "+d.city].filter(Boolean).map(t=>{ const e=document.createElement("span"); e.textContent=t; return e; }));
+    $("co-to").replaceChildren(...[[d.name,[d.line1,d.line2].filter(Boolean).join(", "),d.postal+" "+d.city],[d.email,d.phone]].map(g=>{ const b=document.createElement("div"); b.append(...g.filter(Boolean).map(t=>{ const e=document.createElement("span"); e.textContent=t; return e; })); return b; }));
     $("co-pay").textContent="Pay "+fmt(paid.total);
     show(3); requestAnimationFrame(fit);
   }
