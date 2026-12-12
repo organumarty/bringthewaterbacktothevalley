@@ -45,6 +45,7 @@ async function onRequestPost({ request, env }) {
   const d = { email: s("email"), name: s("name"), phone: s("phone").slice(0, 30), news: b.news === true, line1: s("line1"), line2: s("line2"), city: s("city"), postal: s("postal"), country: s("country").toUpperCase() };
   if (!/^\S+@\S+\.\S+$/.test(d.email) || !d.name || d.phone.replace(/\D/g, "").length < 6 || !d.line1 || !d.city || !d.postal || !/^[A-Z]{2}$/.test(d.country))
     return json({ error: "missing_details" }, 400);
+  if (d.country !== "CZ") return json({ error: "country" }, 400);   // ships within the Czech Republic only
 
   try { if ((await sold(env)) >= LIMIT) return json({ error: "sold_out" }, 409); }
   catch { return json({ error: "unavailable" }, 502); }
@@ -78,6 +79,9 @@ export default {
       if (request.method === "GET") return onRequestGet({ env });
       return json({ error: "method" }, 405);
     }
+    // Apple Pay checks this address to confirm the domain; the file is Stripe's own, passed through unchanged
+    if (pathname === "/.well-known/apple-developer-merchantid-domain-association")
+      return fetch("https://stripe.com/files/apple-pay/apple-developer-merchantid-domain-association");
     return env.ASSETS.fetch(request);
   },
 };

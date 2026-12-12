@@ -131,6 +131,7 @@ footer nav,.pair{display:flex;justify-content:center;column-gap:var(--out)}
 .f input,.f select{font:400 16px/calc(30px/.6875) var(--sans);letter-spacing:.01em;color:var(--fg);background:none;border:0;border-radius:0;padding:0;margin:0;outline:0;
   width:calc(100%/.6875);height:calc(30px/.6875);transform:scale(.6875);transform-origin:0 0;-webkit-appearance:none;appearance:none;display:block}
 .f input::placeholder{color:var(--fg);opacity:.45}
+.f.fx{display:flex;align-items:center}
 /* no browser blue: autofilled fields stay white, text selection uses the hover colour */
 .f input:-webkit-autofill,.f input:-webkit-autofill:hover,.f input:-webkit-autofill:focus,.f select:-webkit-autofill,.touch input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px var(--bg) inset;box-shadow:0 0 0 1000px var(--bg) inset;-webkit-text-fill-color:var(--fg);caret-color:var(--fg);transition:background-color 99999s}
 .f input:autofill,.f select:autofill{background:var(--bg)!important}
@@ -150,6 +151,7 @@ footer nav,.pair{display:flex;justify-content:center;column-gap:var(--out)}
 .tick input:checked+i{background:var(--fg)}
 .tick input:focus-visible+i{outline:1px solid var(--fg);outline-offset:2px}
 .co .msg{min-height:var(--u);text-align:center}
+#xp{margin-top:var(--u)}
 .pew{overflow:hidden}
 #pe{width:calc(100%/.6875);transform:scale(.6875);transform-origin:0 0}
 
@@ -200,7 +202,7 @@ footer{margin-top:var(--in);display:grid;justify-items:center;row-gap:var(--in)}
         <div class="go"><button type="button" class="add" data-next="2">Next</button></div>
       </div>
       <div data-step="2">
-        <label class="f"><select name="country" autocomplete="country" aria-label="Country" required><option value="" selected disabled>country</option></select></label>
+        <div class="f fx"><span>Czech Republic only</span><input type="hidden" name="country" value="CZ"></div>
         <label class="f"><input type="text" name="line1" placeholder="address" autocomplete="address-line1" aria-label="Address"></label>
         <label class="f"><input type="text" name="line2" placeholder="apartment, floor (optional)" autocomplete="address-line2" aria-label="Apartment, floor"></label>
         <div class="two"><label class="f"><input type="text" name="postal" placeholder="postal code" autocomplete="postal-code" aria-label="Postal code"></label><label class="f"><input type="text" name="city" placeholder="city" autocomplete="address-level2" aria-label="City"></label></div>
@@ -212,6 +214,7 @@ footer{margin-top:var(--in);display:grid;justify-items:center;row-gap:var(--in)}
         <div class="sum" style="padding-top:0"><span id="co-zone2"></span><span id="co-ship2"></span></div>
         <div class="sum tot"><span>Total</span><span id="co-total"></span></div>
         <p class="to" id="co-to"></p>
+        <div id="xp" hidden></div>
         <div class="pew"><div id="pe"></div></div>
         <div class="go"><button type="submit" class="add" id="co-pay">Pay</button><button type="button" class="bk u" data-go="2">Back</button></div>
       </div>
@@ -377,15 +380,13 @@ fetch(API).then(r=>r.ok?r.json():null).then(j=>{ if(j&&typeof j.left==="number")
 const EU="AT BE BG HR CY DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" ");
 const SHIP={CZ:["Czech Republic",119],EU:["EU",229],WORLD:["Rest of world",289]};
 const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
-const COUNTRIES="AD AE AF AG AI AL AM AO AR AT AU AW AZ BA BB BD BE BF BG BH BI BJ BM BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FO FR GA GB GD GE GH GI GL GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IN IQ IS IT JM JO JP KE KG KH KI KM KN KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MK ML MM MN MO MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NZ OM PA PE PG PH PK PL PR PT PY QA RO RS RU RW SA SB SC SE SG SI SK SL SM SN SO SR SV SZ TD TG TH TJ TL TM TN TO TR TT TW TZ UA UG US UY UZ VA VC VE VN VU WS XK YE ZA ZM ZW".split(" ");
 (function(){
   const f=document.getElementById("co"), msg=f.querySelector(".msg"), cd=PRODUCTS[0], $=id=>document.getElementById(id);
   let dn; try{ dn=new Intl.DisplayNames(["en"],{type:"region"}); }catch(e){}
   const nameOf=c=>{ try{ return (dn&&dn.of(c))||c; }catch(e){ return c; } };
-  f.country.append(...COUNTRIES.map(c=>[nameOf(c),c]).sort((a,b)=>a[0].localeCompare(b[0])).map(([n,c])=>new Option(n,c)));
   const val=k=>f[k].value.trim();
   function quote(){ const c=val("country"); if(!c){ $("co-zone").textContent="Shipping"; $("co-ship").textContent=""; return; } const [n,p]=SHIP[zoneOf(c)]; $("co-zone").textContent="Shipping, "+n; $("co-ship").textContent=fmt(p); }
-  f.country.addEventListener("change",quote);
+  quote();
   f.addEventListener("input",()=>{ msg.textContent=""; });
   let reached=1;
   function show(n){
@@ -414,9 +415,13 @@ const COUNTRIES="AD AE AF AG AI AL AM AO AR AT AU AW AZ BA BB BD BE BF BG BH BI 
           variables:{fontFamily:'"Helvetica Neue",Helvetica,Arial,sans-serif',fontSizeBase:"16px",colorPrimary:"#262626",colorText:"#262626",colorTextPlaceholder:"rgba(38,38,38,.45)",colorBackground:"#ffffff",colorDanger:"#c2185b",borderRadius:"0px",spacingGridRow:"14px"},
           rules:{".Input":{border:"0",borderBottom:"1.45px solid #262626",boxShadow:"none",paddingLeft:"0",paddingRight:"0",backgroundColor:"#ffffff"},".Input:focus":{boxShadow:"none",borderBottom:"1.45px solid #262626",outline:"0"},".Input:autofill":{backgroundColor:"#ffffff",color:"#262626"},".Label":{color:"rgba(38,38,38,.45)"},".Tab":{border:"1.45px solid #262626",boxShadow:"none"},".Tab--selected":{backgroundColor:"#262626",color:"#ffffff"},".Block":{boxShadow:"none",border:"0"}}}});
         $("pe").textContent="";
-        const pay=elements.create("payment",{defaultValues:{billingDetails:{name:d.name,email:d.email,phone:d.phone,address:{country:d.country,postal_code:d.postal}}}});
+        const pay=elements.create("payment",{wallets:{applePay:"never",googlePay:"never"},defaultValues:{billingDetails:{name:d.name,email:d.email,phone:d.phone,address:{country:d.country,postal_code:d.postal}}}});
         pay.mount("#pe"); pay.on("ready",fit); pay.on("change",fit);
         if(window.ResizeObserver) new ResizeObserver(fit).observe($("pe"));
+        // Apple Pay / Google Pay as one plain black button above the card fields, shown only where the device has it
+        $("xp").textContent=""; $("xp").hidden=true;
+        try{ const xp=elements.create("expressCheckout",{buttonHeight:40,buttonTheme:{applePay:"black",googlePay:"black"},buttonType:{applePay:"plain",googlePay:"plain"},paymentMethods:{applePay:"always",googlePay:"always",link:"never"},layout:{maxColumns:1,maxRows:2}});
+          xp.mount("#xp"); xp.on("ready",e=>{ $("xp").hidden=!(e&&e.availablePaymentMethods); }); xp.on("confirm",()=>finish()); }catch(e){}
       }catch(e){ msg.textContent="Didn't go through, try again"; return; }
       finally{ btn.disabled=false; }
     }
@@ -432,14 +437,15 @@ const COUNTRIES="AD AE AF AG AI AL AM AO AR AT AU AW AZ BA BB BD BE BF BG BH BI 
     if(b.dataset.next){ const n=+b.dataset.next, bad=check(n-1); if(bad){ if(bad[0]!==+f.dataset.on) show(bad[0]); msg.textContent=bad[1]; return; } n===3?start(b):show(n); }
   });
   f.addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.tagName==="INPUT"){ e.preventDefault(); const b=f.querySelector('[data-step="'+f.dataset.on+'"] [data-next]'); if(b) b.click(); } });
-  f.addEventListener("submit",async e=>{
-    e.preventDefault(); if(!stripe||!elements) return;
+  async function finish(){
+    if(!stripe||!elements) return;
     const b=$("co-pay"); b.disabled=true; msg.textContent="One moment";
     const {error}=await stripe.confirmPayment({elements,confirmParams:{return_url:location.origin+location.pathname+"#thanks"},redirect:"if_required"});
     b.disabled=false;
     if(error){ msg.textContent=error.message||"Payment didn't go through"; return; }
-    sig=""; f.reset(); quote(); reached=1; show(1); location.hash="thanks";
-  });
+    sig=""; f.reset(); f.country.value="CZ"; quote(); reached=1; show(1); location.hash="thanks";
+  }
+  f.addEventListener("submit",e=>{ e.preventDefault(); finish(); });
   // back from a bank's confirmation page: Stripe adds the result to the address
   const q=new URLSearchParams(location.search);
   if(q.get("redirect_status")){ const ok=q.get("redirect_status")==="succeeded"; history.replaceState(null,"",location.pathname+(ok?"#thanks":"#checkout")); route(); if(!ok) msg.textContent="Payment didn't go through"; }
