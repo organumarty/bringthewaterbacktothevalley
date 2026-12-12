@@ -158,6 +158,7 @@ footer nav{display:flex;justify-content:center;column-gap:calc(var(--u)*3)}   /*
 .qty output{min-width:15px;text-align:center}
 .go{display:grid;justify-items:center;row-gap:var(--u);margin-top:var(--u)}
 .go .add{margin:0;width:50%}
+.add:disabled{pointer-events:none;opacity:.4}
 /* tick box: a small square that fills when ticked */
 .tick{display:flex;align-items:center;gap:8px;width:max-content;cursor:inherit}
 .tick input{position:absolute;opacity:0;width:1px;height:1px}
@@ -398,7 +399,8 @@ document.getElementById("touch").addEventListener("submit",e=>{
 let CHECKOUT=false;              // turns true when this host runs the checkout server; otherwise Purchase falls back to the Stripe link
 const API="/api/checkout";
 let LEFT=100;
-fetch(API).then(r=>r.ok?r.json():null).then(j=>{ if(j&&typeof j.left==="number"){ CHECKOUT=true; LEFT=j.left; } }).catch(()=>{});
+const soldOut=()=>{ if(LEFT>0) return; const b=document.querySelector(".add"); if(b){ b.textContent="Sold out"; b.disabled=true; } if(location.hash==="#checkout") location.hash=""; };   // the run is 100 copies; the server counts paid orders
+fetch(API).then(r=>r.ok?r.json():null).then(j=>{ if(j&&typeof j.left==="number"){ CHECKOUT=true; LEFT=j.left; soldOut(); } }).catch(()=>{});
 const EU="AT BE BG HR CY DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" ");
 const SHIP={CZ:["Czech Republic",119],EU:["EU",229],WORLD:["Rest of world",289]};
 const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
@@ -433,7 +435,7 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
       btn.disabled=true; msg.textContent="One moment";
       try{
         const r=await fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:k}), j=await r.json().catch(()=>({}));
-        if(!r.ok){ msg.textContent=j.error==="sold_out"?(j.left>0?"Only "+j.left+" left":"Sold out"):"Didn't go through, try again"; return; }
+        if(!r.ok){ if(j.error==="sold_out"&&typeof j.left==="number"){ LEFT=j.left; if(LEFT>0){ qty=Math.min(qty,LEFT); quote(); } } msg.textContent=j.error==="sold_out"?(j.left>0?"Only "+j.left+" left":"Sold out"):"Didn't go through, try again"; if(j.error==="sold_out") soldOut(); return; }
         await loadStripe();
         stripe=Stripe(j.publishableKey); paid=j; sig=k;
         elements=stripe.elements({clientSecret:j.clientSecret,appearance:{theme:"flat",labels:"floating",
