@@ -270,9 +270,9 @@ const PAIR={"#ff6a13":"#7a2e6b","#e0a100":"#c2185b","#c2185b":"#e0a100","#a3410f
 // the tab icon is the same peace sign: a random fall colour on load, then it follows the hover colour
 function favicon(col){
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 2v20M12 12l-7 7M12 12l7 7"/></g></svg>`;
-  let l=document.querySelector('link[rel="icon"]'); if(!l){ l=document.createElement("link"); l.rel="icon"; l.type="image/svg+xml"; document.head.appendChild(l); }
-  l.type="image/svg+xml";
-  l.href="data:image/svg+xml,"+encodeURIComponent(svg);
+  // a fresh link each time: browsers often ignore a changed address on the old one
+  document.querySelectorAll('link[rel="icon"]').forEach(l=>l.remove());
+  const l=document.createElement("link"); l.rel="icon"; l.type="image/svg+xml"; l.href="data:image/svg+xml,"+encodeURIComponent(svg); document.head.appendChild(l);
 }
 function paint(col){ favicon(col); const r=document.documentElement.style; r.setProperty("--hot",col); r.setProperty("--cur",peace(PAIR[col]||"#262626")); }
 paint(FALL[Math.floor(Math.random()*FALL.length)]);
