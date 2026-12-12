@@ -359,8 +359,9 @@ document.getElementById("touch").addEventListener("submit",e=>{
 });
 
 /* ---------- checkout (our own pages; the card fields are Stripe's, the amount is set on the server) ---------- */
-const CHECKOUT=false;            // false: Purchase goes to the Stripe link. true: Purchase opens #checkout
+let CHECKOUT=false;              // turns true when this host runs the checkout server; otherwise Purchase falls back to the Stripe link
 const API="/api/checkout";
+fetch(API).then(r=>r.ok?r.json():null).then(j=>{ if(j&&typeof j.left==="number") CHECKOUT=true; }).catch(()=>{});
 const EU="AT BE BG HR CY DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" ");
 const SHIP={CZ:["Czech Republic",119],EU:["EU",229],WORLD:["Rest of world",289]};
 const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
