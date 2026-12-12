@@ -196,7 +196,6 @@ body[data-at="checkout"] footer nav{display:none}   /* contact sits midway betwe
 
   <!-- contact -->
   <div class="page" data-view="contact">
-    <div class="rows"><span class="label">Email</span><span>tbd</span></div>
     <div class="rows"><span class="label">Instagram</span><span class="pair"><a href="https://www.instagram.com/artemijbirjukov/" target="_blank" rel="noopener">@artemijbirjukov</a><a href="https://www.instagram.com/dirtythepressa/" target="_blank" rel="noopener">@dirtythepressa</a></span></div>
   </div>
   <!-- newsletter -->
@@ -385,13 +384,13 @@ function fmt(n){ return n.toLocaleString("cs-CZ").replace(/ /g," ")+" Kč"; }
 route();
 
 /* ---------- stay in touch ---------- */
-const SIGNUP="";   // the mailing list's form address goes here; until then nothing is collected
+const SIGNUP="/api/newsletter";   // one list, kept on our own server; the checkout tick box feeds the same one
+const subscribe=(email,source)=>fetch(SIGNUP,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email,source})});
 document.getElementById("touch").addEventListener("submit",e=>{
   e.preventDefault();
   const f=e.target, m=f.querySelector(".msg"), v=f.email.value.trim();
   if(!/^\S+@\S+\.\S+$/.test(v)){ m.textContent="That email doesn't look right"; return; }
-  if(!SIGNUP){ m.textContent="Not open yet"; return; }
-  fetch(SIGNUP,{method:"POST",mode:"no-cors",body:new FormData(f)}).then(()=>{ f.reset(); m.textContent="Peace. You're in."; }).catch(()=>{ m.textContent="Didn't go through, try again"; });
+  subscribe(v,"page").then(r=>{ if(!r.ok) throw 0; f.reset(); m.textContent="Peace. You're in."; }).catch(()=>{ m.textContent="Didn't go through, try again"; });
 });
 
 /* ---------- checkout (our own pages; the card fields are Stripe's, the amount is set on the server) ---------- */
@@ -470,6 +469,7 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
     const {error}=await stripe.confirmPayment({elements,confirmParams:{return_url:location.origin+location.pathname+"#thanks"},redirect:"if_required"});
     b.disabled=false;
     if(error){ msg.textContent=error.message||"Payment didn't go through"; return; }
+    if(f.news.checked) subscribe(val("email"),"checkout").catch(()=>{});
     sig=""; f.reset(); f.country.value="CZ"; qty=1; quote(); reached=1; show(1); location.hash="thanks";
   }
   f.addEventListener("submit",e=>{ e.preventDefault(); finish(); });

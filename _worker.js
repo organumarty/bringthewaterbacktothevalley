@@ -82,6 +82,17 @@ async function onRequestPost({ request, env }) {
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
+    // newsletter: one list for the signup page and the checkout tick box, stored in the NEWS key-value store
+    if (pathname === "/api/newsletter") {
+      if (request.method !== "POST") return json({ error: "method" }, 405);
+      if (!env.NEWS) return json({ error: "not_configured" }, 500);
+      let b; try { b = await request.json(); } catch { return json({ error: "bad_request" }, 400); }
+      const email = String(b.email ?? "").trim().toLowerCase().slice(0, 200);
+      if (!/^\S+@\S+\.\S+$/.test(email)) return json({ error: "email" }, 400);
+      const source = b.source === "checkout" ? "checkout" : "page";
+      if (!(await env.NEWS.get(email))) await env.NEWS.put(email, JSON.stringify({ source, added: new Date().toISOString() }));
+      return json({ ok: true });
+    }
     if (pathname === "/api/checkout") {
       if (request.method === "POST") return onRequestPost({ request, env });
       if (request.method === "GET") return onRequestGet({ env });
