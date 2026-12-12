@@ -162,7 +162,10 @@ footer nav{display:flex;justify-content:center;column-gap:calc(var(--u)*3)}   /*
 .tick input:checked+i{background:var(--fg)}
 .tick input:focus-visible+i{outline:1px solid var(--fg);outline-offset:2px}
 .co .msg{min-height:var(--u);text-align:center}
-#xp{margin-top:var(--u)}
+/* Apple Pay and the card fields arrive from Stripe at different moments: hold both back and fade them in together */
+#pz{opacity:0;transition:opacity .35s ease}
+#pz.on{opacity:1}
+#xp{margin:var(--u) 0}
 .pew{overflow:hidden}
 #pe{width:calc(100%/.6875);transform:scale(.6875);transform-origin:0 0}
 
@@ -228,8 +231,8 @@ body[data-at="checkout"] footer nav{display:none}   /* contact sits midway betwe
         <div class="sum" style="padding-top:0"><span id="co-zone2"></span><span id="co-ship2"></span></div>
         <div class="sum tot"><span>Total</span><span id="co-total"></span></div>
         <div class="addr" id="co-to"></div>
-        <div id="xp" hidden></div>
-        <div class="pew"><div id="pe"></div></div>
+        <div id="pz"><div id="xp" hidden></div>
+        <div class="pew"><div id="pe"></div></div></div>
         <div class="go"><button type="submit" class="add" id="co-pay">Pay</button><button type="button" class="bk u" data-go="2">Back</button></div>
       </div>
       <span class="msg" role="status"></span>
@@ -409,6 +412,7 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
   function show(n){
     f.dataset.on=n; reached=Math.max(reached,n); msg.textContent="";
     f.querySelectorAll(".steps button").forEach(b=>{ const k=+b.dataset.go; b.disabled=k>reached; k===n?b.setAttribute("aria-current","step"):b.removeAttribute("aria-current"); });
+    if(n>=2) loadStripe().catch(()=>{});   // fetch Stripe early so the payment step opens without a wait
     scrollTo(0,0);
   }
   function check(n){
@@ -433,12 +437,13 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
           rules:{".Input":{border:"0",borderBottom:"1.45px solid #262626",boxShadow:"none",paddingLeft:"0",paddingRight:"0",backgroundColor:"#ffffff"},".Input:focus":{boxShadow:"none",borderBottom:"1.45px solid #262626",outline:"0"},".Input:autofill":{backgroundColor:"#ffffff",color:"#262626"},".Label":{color:"rgba(38,38,38,.45)"},".Tab":{border:"1.45px solid #262626",boxShadow:"none"},".Tab--selected":{backgroundColor:"#262626",color:"#ffffff"},".Block":{boxShadow:"none",border:"0"}}}});
         $("pe").textContent="";
         const pay=elements.create("payment",{wallets:{applePay:"never",googlePay:"never"},defaultValues:{billingDetails:{name:d.name,email:d.email,phone:d.phone,address:{country:d.country,postal_code:d.postal}}}});
-        pay.mount("#pe"); pay.on("ready",fit); pay.on("change",fit);
+        const pz=$("pz"); pz.classList.remove("on"); let got=0; const reveal=()=>{ if(++got>=2){ fit(); pz.classList.add("on"); } }; setTimeout(()=>{ fit(); pz.classList.add("on"); },2500);
+        pay.mount("#pe"); pay.on("ready",()=>{ fit(); reveal(); }); pay.on("change",fit);
         if(window.ResizeObserver) new ResizeObserver(fit).observe($("pe"));
         // Apple Pay / Google Pay as one plain black button above the card fields, shown only where the device has it
         $("xp").textContent=""; $("xp").hidden=true;
         try{ const xp=elements.create("expressCheckout",{buttonHeight:40,buttonTheme:{applePay:"black",googlePay:"black"},buttonType:{applePay:"plain",googlePay:"plain"},paymentMethods:{applePay:"always",googlePay:"always",link:"never"},layout:{maxColumns:1,maxRows:2}});
-          xp.mount("#xp"); xp.on("ready",e=>{ $("xp").hidden=!(e&&e.availablePaymentMethods); }); xp.on("confirm",()=>finish()); }catch(e){}
+          xp.mount("#xp"); xp.on("ready",e=>{ $("xp").hidden=!(e&&e.availablePaymentMethods); reveal(); }); xp.on("confirm",()=>finish()); }catch(e){ reveal(); }
       }catch(e){ msg.textContent="Didn't go through, try again"; return; }
       finally{ btn.disabled=false; }
     }
