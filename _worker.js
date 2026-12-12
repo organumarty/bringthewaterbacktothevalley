@@ -149,7 +149,7 @@ main{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;row
 .field input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px var(--bg) inset;-webkit-text-fill-color:var(--fg);caret-color:var(--fg);transition:background-color 99999s}
 .add{height:22px;width:50%;padding:0 var(--in);border:1px solid var(--fg);text-align:center}
 .add:disabled{pointer-events:none;opacity:.4}
-.msg{min-height:var(--u)}.msg:empty{display:none}
+.msg{min-height:var(--u)}form.box{position:relative}form.box>.msg{position:absolute;left:0;right:0;top:calc(100% + var(--u))}
 .modes{display:flex;justify-content:space-between;width:100%}
 .modes button[aria-pressed="true"]{text-decoration:underline;text-underline-offset:3px}
 .rows{display:flex;justify-content:space-between;width:100%}
