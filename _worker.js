@@ -290,9 +290,9 @@ export default {
     // Apple Pay checks this address to confirm the domain; the file is Stripe's own, passed through unchanged
     if (pathname === "/.well-known/apple-developer-merchantid-domain-association")
       return fetch("https://stripe.com/files/apple-pay/apple-developer-merchantid-domain-association");
-    // link-preview and home-screen icon: one of six colour tiles with a contrasting peace sign, picked at random on every request
+    // link-preview and home-screen icon: one of six peace signs on a soft patch of the bubble colour, picked at random on every request
     if (/^\/(apple-touch-icon(-precomposed)?|icon)\.png$/.test(pathname)) {
-      const r = await env.ASSETS.fetch(new URL(`/tile-${1 + Math.floor(Math.random() * 6)}.png`, request.url));
+      const r = await env.ASSETS.fetch(new URL(`/glow-${1 + Math.floor(Math.random() * 6)}.png`, request.url));
       return new Response(r.body, { status: r.status, headers: { "content-type": "image/png", "cache-control": "no-store" } });
     }
     return env.ASSETS.fetch(request);
