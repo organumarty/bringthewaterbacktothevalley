@@ -25,15 +25,21 @@ async function stripe(env, method, path, params) {
   return { ok: r.ok, data: await r.json() };
 }
 
-// copies already paid for through this checkout
+// copies already paid for through this checkout; a fully refunded order gives its copies back
+let REFUNDS = true;                                  // false when the Stripe key may not read the charge, then refunded orders still count
 async function sold(env) {
   let n = 0, page;
   for (let i = 0; i < 5; i++) {
     const q = { query: `status:'succeeded' AND metadata['item']:'${ITEM}'`, limit: "100" };
     if (page) q.page = page;
-    const r = await stripe(env, "GET", "payment_intents/search", q);
+    let r = REFUNDS ? await stripe(env, "GET", "payment_intents/search", { ...q, "expand[]": "data.latest_charge" }) : null;
+    if (!r || !r.ok) { if (r) REFUNDS = false; r = await stripe(env, "GET", "payment_intents/search", q); }
     if (!r.ok || !Array.isArray(r.data.data)) throw new Error("count");
-    for (const pi of r.data.data) n += Math.max(1, parseInt(pi.metadata?.qty, 10) || 1);
+    for (const pi of r.data.data) {
+      const c = pi.latest_charge;
+      if (c && typeof c === "object" && c.refunded === true) continue;
+      n += Math.max(1, parseInt(pi.metadata?.qty, 10) || 1);
+    }
     if (!r.data.has_more) break;
     page = r.data.next_page;
   }
@@ -41,7 +47,7 @@ async function sold(env) {
 }
 
 async function onRequestGet({ env }) {
-  try { return json({ left: Math.max(0, LIMIT - (await sold(env))) }); }
+  try { return json({ left: Math.max(0, LIMIT - (await sold(env))), refunds: REFUNDS }); }
   catch { return json({ error: "unavailable" }, 502); }
 }
 
