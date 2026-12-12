@@ -155,7 +155,7 @@ main{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;row
 .rows{display:flex;justify-content:space-between;width:100%}
 footer{margin-top:var(--out);display:grid;justify-items:center}
 .peace{display:inline-block;width:9.5px;height:9.5px;vertical-align:-1px;overflow:visible}`;
-const SHELL = (body, script) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>bringthewaterbacktothevalley</title><link rel="icon" type="image/png" href="/icon.png"><style>${CSS}</style></head><body>
+const SHELL = (body, script) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>bringthewaterbacktothevalley</title><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="icon" type="image/png" href="/icon.png"><style>${CSS}</style></head><body>
 <header class="mast"><span>bringthewaterbacktothevalley</span><span>dirtythepressa &amp; arty</span></header>
 <main>${body}</main>
 <footer><span>${PEACE} 2026</span></footer>
@@ -290,9 +290,9 @@ export default {
     // Apple Pay checks this address to confirm the domain; the file is Stripe's own, passed through unchanged
     if (pathname === "/.well-known/apple-developer-merchantid-domain-association")
       return fetch("https://stripe.com/files/apple-pay/apple-developer-merchantid-domain-association");
-    // link-preview and home-screen icon: one of six peace signs, picked at random on every request
+    // link-preview and home-screen icon: one of six colour tiles with a contrasting peace sign, picked at random on every request
     if (/^\/(apple-touch-icon(-precomposed)?|icon)\.png$/.test(pathname)) {
-      const r = await env.ASSETS.fetch(new URL(`/peace-${1 + Math.floor(Math.random() * 6)}.png`, request.url));
+      const r = await env.ASSETS.fetch(new URL(`/tile-${1 + Math.floor(Math.random() * 6)}.png`, request.url));
       return new Response(r.body, { status: r.status, headers: { "content-type": "image/png", "cache-control": "no-store" } });
     }
     return env.ASSETS.fetch(request);
