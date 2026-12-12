@@ -85,9 +85,192 @@ async function onRequestPost({ request, env }) {
   return json({ clientSecret: r.data.client_secret, publishableKey: env.STRIPE_PUBLISHABLE_KEY, item: PRICE * qty, shipping: ship * qty, zone: zoneName, total, qty });
 }
 
+/* ---------- admin panel, maintenance page, visitor password ----------
+   The admin password is the Cloudflare secret ADMIN_PASSWORD (Settings → Variables and Secrets). Without it /admin stays shut and the site is always live.
+   The switch and the scrambled visitor password are stored under the key "_site" in the NEWS store, next to the newsletter addresses. */
+const enc = new TextEncoder();
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+async function hmac(key, msg) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", k, enc.encode(msg)));
+}
+const same = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+async function scramble(pw, salt) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 10000 }, k, 256));
+}
+const cookieOf = (req, name) => { const m = (req.headers.get("cookie") || "").match(new RegExp("(?:^|; )" + name + "=([^;]+)")); return m ? m[1] : ""; };
+async function pass(env, kind, extra, days) { const exp = Date.now() + days * 864e5; return exp + "." + (await hmac(env.ADMIN_PASSWORD, kind + ":" + exp + ":" + extra)); }
+async function passOk(env, kind, extra, t) {
+  const [exp, sig] = String(t || "").split(".");
+  if (!env.ADMIN_PASSWORD || !exp || !sig || !(+exp > Date.now())) return false;
+  return same(sig, await hmac(env.ADMIN_PASSWORD, kind + ":" + exp + ":" + extra));
+}
+const setCookie = (name, value, days) => `${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${Math.round(days * 86400)}`;
+const isAdmin = (req, env) => passOk(env, "admin", "", cookieOf(req, "btw_admin"));
+const sameOrigin = req => req.headers.get("origin") === new URL(req.url).origin;
+const MODES = ["live", "maintenance", "locked"];
+async function siteState(env) {
+  if (!env.NEWS || !env.ADMIN_PASSWORD) return { mode: "live" };
+  try { const v = await env.NEWS.get("_site", { type: "json" }); return v && MODES.includes(v.mode) ? v : { mode: "live" }; }
+  catch { return { mode: "live" }; }
+}
+// eight wrong passwords from one address shut the door for fifteen minutes
+const TRIES = 8;
+const ipOf = req => req.headers.get("cf-connecting-ip") || "unknown";
+async function tries(env, ip) { try { return parseInt(await env.NEWS.get("_try:" + ip), 10) || 0; } catch { return 0; } }
+async function miss(env, ip, n) { try { await env.NEWS.put("_try:" + ip, String(n + 1), { expirationTtl: 900 }); } catch {} }
+async function subscribers(env) {
+  const out = []; let cursor;
+  for (let i = 0; i < 10; i++) {
+    const r = await env.NEWS.list(cursor ? { cursor } : {});
+    for (const k of r.keys) if (k.name.includes("@")) out.push(k.name);
+    if (r.list_complete || !r.cursor) break;
+    cursor = r.cursor;
+  }
+  return out;
+}
+
+const PEACE = `<svg class="peace" xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" role="img" aria-label="Peace"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.5"/><path d="M12 1.5v21M12 12l-7.4 7.4M12 12l7.4 7.4"/></g></svg>`;
+const CSS = `:root{--bg:#fff;--fg:#262626;--hot:#ff5a00;--sans:"Helvetica Neue",Helvetica,Arial,sans-serif;--u:15px;--col:calc(var(--u)*23);--in:calc(var(--u)*2);--out:calc(var(--u)*4);color-scheme:light}
+*{box-sizing:border-box}html,body{min-height:100%;overflow-x:clip}
+body{background:var(--bg);color:var(--fg);font:400 11px/var(--u) var(--sans);letter-spacing:.01em;margin:0;-webkit-text-size-adjust:100%;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;
+padding:calc(var(--in) + env(safe-area-inset-top,0px)) var(--u) calc(var(--in) + env(safe-area-inset-bottom,0px))}
+a,button{color:inherit;font:inherit;line-height:inherit;background:none;border:0;border-radius:0;padding:0;margin:0;text-decoration:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:pointer}
+@media (hover:hover){a,button{transition:background-color .18s ease,color .18s ease,box-shadow .18s ease,border-color .18s ease}a:hover,button:hover{background:var(--hot);color:var(--bg);box-shadow:-5px 0 0 var(--hot),5px 0 0 var(--hot)}.add:hover{border-color:var(--hot);box-shadow:none}}
+::selection{background:var(--hot);color:var(--bg)}p{margin:0}[hidden]{display:none!important}
+.mast{display:grid;justify-items:center;text-align:center;margin-bottom:var(--out)}
+main,footer{width:min(100%,var(--col));margin-inline:auto}
+main{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;row-gap:var(--out);text-align:center}
+.box{display:grid;justify-items:center;width:100%;row-gap:var(--in)}
+.field{display:block;width:50%;height:22px;border-bottom:1px solid var(--fg);overflow:hidden}
+.field input{font:400 16px/32px var(--sans);letter-spacing:.01em;color:var(--fg);background:none;border:0;border-radius:0;padding:0;margin:0;text-align:center;outline:0;width:calc(100%/.6875);height:32px;transform:scale(.6875);transform-origin:0 0;-webkit-appearance:none;appearance:none}
+.field input::placeholder{color:var(--fg);opacity:.45}
+.field input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px var(--bg) inset;-webkit-text-fill-color:var(--fg);caret-color:var(--fg);transition:background-color 99999s}
+.add{height:22px;width:50%;padding:0 var(--in);border:1px solid var(--fg);text-align:center}
+.add:disabled{pointer-events:none;opacity:.4}
+.msg{min-height:var(--u)}.msg:empty{display:none}
+.modes{display:flex;justify-content:space-between;width:100%}
+.modes button[aria-pressed="true"]{text-decoration:underline;text-underline-offset:3px}
+.rows{display:flex;justify-content:space-between;width:100%}
+footer{margin-top:var(--out);display:grid;justify-items:center}
+.peace{display:inline-block;width:9.5px;height:9.5px;vertical-align:-1px;overflow:visible}`;
+const SHELL = (body, script) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>bringthewaterbacktothevalley</title><link rel="icon" type="image/png" href="/icon.png"><style>${CSS}</style></head><body>
+<header class="mast"><span>bringthewaterbacktothevalley</span><span>dirtythepressa &amp; arty</span></header>
+<main>${body}</main>
+<footer><span>${PEACE} 2026</span></footer>
+<script>
+const FALL=["#ff6a13","#e0a100","#c2185b","#a3410f","#7a2e6b","#7c8a12"];document.documentElement.style.setProperty("--hot",FALL[Math.floor(Math.random()*FALL.length)]);
+const post=(url,body)=>fetch(url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body||{})}).then(async r=>({ok:r.ok,status:r.status,data:await r.json().catch(()=>({}))}));
+const $=id=>document.getElementById(id);
+${script}
+</script></body></html>`;
+const html = (body, status = 200, extra = {}) => new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex", ...extra } });
+
+const NEWS_FORM = `<form class="box" id="news" novalidate><label class="field"><input type="email" name="email" placeholder="email" autocomplete="email" inputmode="email" aria-label="Email" required></label><button type="submit" class="add">Sign up</button><span class="msg" role="status"></span></form>`;
+const NEWS_JS = `$("news").addEventListener("submit",e=>{e.preventDefault();const f=e.target,m=f.querySelector(".msg"),v=f.email.value.trim();if(!/^\\S+@\\S+\\.\\S+$/.test(v)){m.textContent="That email doesn't look right";return;}m.textContent="One moment";post("/api/newsletter",{email:v,source:"page"}).then(r=>{if(!r.ok)throw 0;f.reset();m.textContent="Peace. You're in.";}).catch(()=>{m.textContent="Didn't go through, try again";});});`;
+
+// what visitors get while the site is closed
+function gatePage(mode) {
+  if (mode === "locked") return html(SHELL(
+    `<form class="box" id="pw" novalidate><label class="field"><input type="password" name="password" placeholder="password" autocomplete="off" aria-label="Password" required></label><button type="submit" class="add">Enter</button><span class="msg" role="status"></span></form>${NEWS_FORM}`,
+    `$("pw").addEventListener("submit",e=>{e.preventDefault();const f=e.target,m=f.querySelector(".msg");if(!f.password.value){return;}m.textContent="One moment";post("/api/unlock",{password:f.password.value}).then(r=>{if(r.ok){location.reload();return;}m.textContent=r.status===429?"Too many tries, wait a while":"Wrong password";f.password.value="";}).catch(()=>{m.textContent="Didn't go through, try again";});});${NEWS_JS}`), 401);
+  return html(SHELL(`<p>Under maintenance</p>${NEWS_FORM}`, NEWS_JS), 503, { "retry-after": "3600" });
+}
+
+function adminPage() {
+  return html(SHELL(
+    `<form class="box" id="in" novalidate hidden><label class="field"><input type="password" name="password" placeholder="admin password" autocomplete="current-password" aria-label="Admin password" required></label><button type="submit" class="add">Enter</button><span class="msg" role="status"></span></form>
+<p id="off" hidden>Admin password not set in Cloudflare yet</p>
+<div class="box" id="panel" hidden>
+  <div class="modes" role="group" aria-label="Site"><button type="button" data-mode="live" aria-pressed="false">Live</button><button type="button" data-mode="maintenance" aria-pressed="false">Maintenance</button><button type="button" data-mode="locked" aria-pressed="false">Locked</button></div>
+  <form class="box" id="lock" novalidate hidden><label class="field"><input type="text" name="password" placeholder="visitor password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Visitor password"></label><button type="submit" class="add">Lock site</button></form>
+  <span class="msg" id="said" role="status"></span>
+  <div class="rows"><span id="count">Newsletter</span><button type="button" id="copy">Copy all</button></div>
+  <div class="rows"><a href="/">View site</a><button type="button" id="out">Log out</button></div>
+</div>`,
+    `let S=null;const said=$("said");
+function draw(){document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===S.mode)));$("count").textContent="Newsletter "+S.subscribers.length;$("lock").password.placeholder=S.hasVisitorPassword?"new visitor password":"visitor password";}
+function open(d){S=d;$("in").hidden=true;$("panel").hidden=false;$("lock").hidden=S.mode!=="locked";draw();}
+function load(){fetch("/api/admin/state").then(async r=>{const d=await r.json().catch(()=>({}));if(r.ok){open(d);return;}$("panel").hidden=true;if(d.error==="not_configured"){$("off").hidden=false;return;}$("in").hidden=false;});}
+function save(body){said.textContent="One moment";return post("/api/admin/state",body).then(r=>{if(r.status===401){load();return;}if(!r.ok){said.textContent=r.data.error==="password"?"Visitor password needs 4 characters or more":"Didn't go through, try again";return;}open(r.data);$("lock").password.value="";said.textContent=S.mode==="live"?"Site is live":S.mode==="maintenance"?"Site shows the maintenance page":"Site is locked";}).catch(()=>{said.textContent="Didn't go through, try again";});}
+$("in").addEventListener("submit",e=>{e.preventDefault();const f=e.target,m=f.querySelector(".msg");if(!f.password.value)return;m.textContent="One moment";post("/api/admin/login",{password:f.password.value}).then(r=>{f.password.value="";if(r.ok){m.textContent="";load();return;}m.textContent=r.status===429?"Too many tries, wait a while":"Wrong password";}).catch(()=>{m.textContent="Didn't go through, try again";});});
+document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{const m=b.dataset.mode;if(m==="locked"){$("lock").hidden=false;said.textContent="";if(S.hasVisitorPassword&&S.mode!=="locked"){said.textContent="Type a new visitor password, or press Lock site to keep the old one";}$("lock").password.focus();return;}$("lock").hidden=true;save({mode:m});}));
+$("lock").addEventListener("submit",e=>{e.preventDefault();const v=e.target.password.value;if(!v&&!S.hasVisitorPassword){said.textContent="Type a visitor password first";return;}save(v?{mode:"locked",visitorPassword:v}:{mode:"locked"});});
+$("copy").addEventListener("click",()=>{const t=S.subscribers.join("\\n");(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{said.textContent=S.subscribers.length+" copied";}).catch(()=>{said.textContent="Couldn't copy";});});
+$("out").addEventListener("click",()=>{post("/api/admin/logout").then(()=>location.reload());});
+load();`));
+}
+
+async function adminApi(request, env, pathname) {
+  if (!env.ADMIN_PASSWORD || !env.NEWS) return json({ error: "not_configured" }, 503);
+  if (request.method === "POST" && !sameOrigin(request)) return json({ error: "origin" }, 403);
+  if (pathname === "/api/admin/login" && request.method === "POST") {
+    const ip = ipOf(request), n = await tries(env, ip);
+    if (n >= TRIES) return json({ error: "wait" }, 429);
+    let b; try { b = await request.json(); } catch { return json({ error: "bad_request" }, 400); }
+    if (!same(await hmac("cmp", String(b.password ?? "")), await hmac("cmp", env.ADMIN_PASSWORD))) { await miss(env, ip, n); return json({ error: "wrong" }, 401); }
+    return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": setCookie("btw_admin", await pass(env, "admin", "", 7), 7) } });
+  }
+  if (pathname === "/api/admin/logout" && request.method === "POST")
+    return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": setCookie("btw_admin", "", 0) } });
+  if (pathname === "/api/admin/state") {
+    if (!(await isAdmin(request, env))) return json({ error: "login" }, 401);
+    let st = await siteState(env);
+    if (request.method === "POST") {
+      let b; try { b = await request.json(); } catch { return json({ error: "bad_request" }, 400); }
+      if (!MODES.includes(b.mode)) return json({ error: "mode" }, 400);
+      const next = { mode: b.mode, salt: st.salt, hash: st.hash };
+      if (b.visitorPassword !== undefined) {
+        const pw = String(b.visitorPassword);
+        if (pw.length < 4 || pw.length > 200) return json({ error: "password" }, 400);
+        next.salt = hex(crypto.getRandomValues(new Uint8Array(16))); next.hash = await scramble(pw, next.salt);
+      }
+      if (next.mode === "locked" && !next.hash) return json({ error: "password" }, 400);
+      await env.NEWS.put("_site", JSON.stringify(next)); st = next;
+    } else if (request.method !== "GET") return json({ error: "method" }, 405);
+    return json({ mode: st.mode, hasVisitorPassword: !!st.hash, subscribers: await subscribers(env) });
+  }
+  return json({ error: "not_found" }, 404);
+}
+
+async function unlock(request, env) {
+  if (!sameOrigin(request)) return json({ error: "origin" }, 403);
+  const st = await siteState(env);
+  if (st.mode !== "locked" || !st.hash) return json({ ok: true });
+  const ip = ipOf(request), n = await tries(env, ip);
+  if (n >= TRIES) return json({ error: "wait" }, 429);
+  let b; try { b = await request.json(); } catch { return json({ error: "bad_request" }, 400); }
+  if (!same(await scramble(String(b.password ?? "").slice(0, 200), st.salt), st.hash)) { await miss(env, ip, n); return json({ error: "wrong" }, 401); }
+  return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": setCookie("btw_pass", await pass(env, "visitor", st.hash, 30), 30) } });
+}
+
+// null when the visitor may see the site; otherwise the mode that keeps them out. A logged-in admin always gets through.
+async function closedFor(request, env) {
+  const st = await siteState(env);
+  if (st.mode === "live") return null;
+  if (await isAdmin(request, env)) return { mode: st.mode, admin: true };
+  if (st.mode === "locked" && (await passOk(env, "visitor", st.hash, cookieOf(request, "btw_pass")))) return null;
+  return { mode: st.mode };
+}
+
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
+    if (pathname === "/admin" || pathname === "/admin/") return adminPage();
+    if (pathname.startsWith("/api/admin/")) return adminApi(request, env, pathname);
+    if (pathname === "/api/unlock") return request.method === "POST" ? unlock(request, env) : json({ error: "method" }, 405);
+    // the site itself: closed to visitors in maintenance or locked mode
+    if (request.method === "GET" && (pathname === "/" || pathname === "/index.html")) {
+      const c = await closedFor(request, env);
+      if (c && !c.admin) return gatePage(c.mode);
+      if (c) {   // the admin sees the real site, with a note that visitors don't
+        const r = await env.ASSETS.fetch(request), page = await r.text();
+        const note = `<a href="/admin" style="position:fixed;left:15px;bottom:15px;z-index:9">${c.mode === "locked" ? "Locked" : "Maintenance"} on</a>`;
+        return html(page.replace("</body>", note + "</body>"));
+      }
+    }
     // newsletter: one list for the signup page and the checkout tick box, stored in the NEWS key-value store
     if (pathname === "/api/newsletter") {
       if (request.method !== "POST") return json({ error: "method" }, 405);
@@ -100,7 +283,7 @@ export default {
       return json({ ok: true });
     }
     if (pathname === "/api/checkout") {
-      if (request.method === "POST") return onRequestPost({ request, env });
+      if (request.method === "POST") { const c = await closedFor(request, env); if (c && !c.admin) return json({ error: "closed" }, 403); return onRequestPost({ request, env }); }
       if (request.method === "GET") return onRequestGet({ env });
       return json({ error: "method" }, 405);
     }
