@@ -462,7 +462,7 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
       btn.disabled=true; msg.textContent="One moment";
       try{
         const r=await fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:k}), j=await r.json().catch(()=>({}));
-        if(!r.ok){ if(j.error==="sold_out"&&typeof j.left==="number"){ LEFT=j.left; if(LEFT>0){ qty=Math.min(qty,LEFT); quote(); } } msg.textContent=j.error==="sold_out"?(j.left>0?"Only "+j.left+" left":"Sold out"):"Didn't go through, try again"; if(j.error==="sold_out") soldOut(); return; }
+        if(!r.ok){ if(j.error==="sold_out"&&typeof j.left==="number"){ LEFT=j.left; if(LEFT>0){ qty=Math.min(qty,LEFT); quote(); } } msg.textContent=j.error==="sold_out"?(j.left>0?"Only "+j.left+" left":"Sold out"):j.error==="held"?"Someone is checking out the last copy, try again in 15 minutes":"Didn't go through, try again"; if(j.error==="sold_out") soldOut(); return; }
         await loadStripe();
         stripe=Stripe(j.publishableKey); paid=j; sig=k;
         elements=stripe.elements({clientSecret:j.clientSecret,appearance:{theme:"flat",labels:"floating",

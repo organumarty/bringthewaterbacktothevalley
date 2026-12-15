@@ -28,7 +28,7 @@ async function stripe(env, method, path, params) {
 
 // copies already paid for through this checkout; a fully refunded order gives its copies back
 let REFUNDS = true;                                  // false when the Stripe key may not read the charge, then refunded orders still count
-async function sold(env) {
+async function sold(env, seen = new Set()) {
   let n = 0, page;
   for (let i = 0; i < 5; i++) {
     const q = { query: `status:'succeeded' AND metadata['item']:'${ITEM}'`, limit: "100" };
@@ -38,6 +38,7 @@ async function sold(env) {
     if (!r.ok || !Array.isArray(r.data.data)) throw new Error("count");
     for (const pi of r.data.data) {
       const c = pi.latest_charge;
+      seen.add(pi.id);
       if (c && typeof c === "object" && c.refunded === true) continue;
       n += Math.max(1, parseInt(pi.metadata?.qty, 10) || 1);
     }
@@ -47,20 +48,47 @@ async function sold(env) {
   return n;
 }
 
+// The exact count, for the checkout. Stripe's search can lag a minute behind, so the last 24 hours are also read
+// straight from the list of payments. An unpaid checkout holds its copies for 15 minutes so two people can't pay for
+// the last one at once; when a hold runs out, or the same buyer starts again, the old unpaid payment is cancelled
+// so it can never go through later.
+const HOLD = 15 * 60;
+async function available(env, email) {
+  const seen = new Set();
+  let paid = await sold(env, seen), held = 0;
+  const now = Math.floor(Date.now() / 1000);
+  const r = await stripe(env, "GET", "payment_intents", { "created[gte]": String(now - 86400), limit: "100", "expand[]": "data.latest_charge" });
+  if (!r.ok || !Array.isArray(r.data.data)) throw new Error("count");
+  for (const pi of r.data.data) {
+    if (pi.metadata?.item !== ITEM) continue;
+    const q = Math.max(1, parseInt(pi.metadata?.qty, 10) || 1);
+    if (pi.status === "succeeded") {
+      const c = pi.latest_charge;
+      if (!seen.has(pi.id) && !(c && typeof c === "object" && c.refunded === true)) paid += q;
+    } else if (pi.status === "processing" || pi.status === "requires_capture") held += q;
+    else if (["requires_payment_method", "requires_confirmation", "requires_action"].includes(pi.status)) {
+      const mine = String(pi.metadata?.email || "").toLowerCase() === String(email || "").toLowerCase();
+      if (!mine && now - pi.created < HOLD) held += q;
+      else if (email) await stripe(env, "POST", `payment_intents/${pi.id}/cancel`, {});
+    }
+  }
+  return { left: Math.max(0, LIMIT - OFFLINE - paid), free: LIMIT - OFFLINE - paid - held };
+}
+
 // copies left, kept for 15 seconds so page loads stay quick; the checkout itself always counts fresh
 async function leftNow(env) {
   const key = new Request("https://cache.internal/btw-left");
   try {
     const hit = await caches.default.match(key);
     if (hit) return parseInt(await hit.text(), 10);
-    const left = Math.max(0, LIMIT - OFFLINE - (await sold(env)));
+    const left = (await available(env, "")).left;
     await caches.default.put(key, new Response(String(left), { headers: { "cache-control": "max-age=15" } }));
     return left;
   } catch { return null; }
 }
 
 async function onRequestGet({ env }) {
-  try { return json({ left: Math.max(0, LIMIT - OFFLINE - (await sold(env))), refunds: REFUNDS }); }
+  try { return json({ left: (await available(env, "")).left, refunds: REFUNDS }); }
   catch { return json({ error: "unavailable" }, 502); }
 }
 
@@ -74,7 +102,11 @@ async function onRequestPost({ request, env }) {
   if (d.country !== "CZ") return json({ error: "country" }, 400);   // ships within the Czech Republic only
 
   const qty = Math.min(MAXQ, Math.max(1, parseInt(b.qty, 10) || 1));
-  try { const left = LIMIT - OFFLINE - (await sold(env)); if (qty > left) return json({ error: "sold_out", left: Math.max(0, left) }, 409); }
+  try {
+    const { left, free } = await available(env, d.email);
+    if (qty > left) return json({ error: "sold_out", left }, 409);
+    if (qty > free) return json({ error: "held", left }, 409);   // the rest are in someone else's unfinished checkout
+  }
   catch { return json({ error: "unavailable" }, 502); }
 
   const z = zone(d.country), [zoneName, ship] = SHIP[z], total = (PRICE + ship) * qty;   // shipping is charged per copy
