@@ -385,6 +385,7 @@ PRODUCTS.forEach(p=>{
       <span class="name">${p.name}</span>
       ${p.sizes?`<span class="sizes">${p.sizes.map(z=>`<button type="button" aria-pressed="false" data-s="${z}">${z}</button>`).join("")}</span>`:""}
       <span>${fmt(p.price)}</span>
+      <span class="note stock" hidden></span>
       <button type="button" class="add">Purchase</button>
       <span class="msg" role="status"></span>
     </div>`;
@@ -423,7 +424,8 @@ document.getElementById("touch").addEventListener("submit",e=>{
 let READY=Promise.resolve(), CHECKOUT=false;              // turns true once the checkout server answers; READY settles when that first check is done
 const API="/api/checkout";
 let LEFT=100;
-const soldOut=()=>{ if(LEFT>0) return; const b=document.querySelector(".add"); if(b){ b.textContent="Sold out"; b.disabled=true; } if(document.body.dataset.at==="checkout") openView(""); };   // the run is 100 copies; the server counts paid orders
+const stock=()=>{ const n=document.querySelector(".stock"); if(!n) return; n.hidden=!(LEFT>0&&LEFT<=5); n.textContent=LEFT+"x left"; };   // "1x left" under the price once 5 or fewer copies remain
+const soldOut=()=>{ stock(); if(LEFT>0) return; const b=document.querySelector(".add"); if(b){ b.textContent="Sold out"; b.disabled=true; } if(document.body.dataset.at==="checkout") openView(""); };   // the run is 100 copies; the server counts paid orders
 READY=fetch(API).then(r=>r.ok?r.json():null).then(j=>{ if(j&&typeof j.left==="number"){ CHECKOUT=true; LEFT=j.left; soldOut(); } }).catch(()=>{});
 const EU="AT BE BG HR CY DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" ");
 const SHIP={CZ:["Czech Republic",119],EU:["EU",229],WORLD:["Rest of world",289]};
