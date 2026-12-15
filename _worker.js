@@ -47,6 +47,18 @@ async function sold(env) {
   return n;
 }
 
+// copies left, kept for 15 seconds so page loads stay quick; the checkout itself always counts fresh
+async function leftNow(env) {
+  const key = new Request("https://cache.internal/btw-left");
+  try {
+    const hit = await caches.default.match(key);
+    if (hit) return parseInt(await hit.text(), 10);
+    const left = Math.max(0, LIMIT - OFFLINE - (await sold(env)));
+    await caches.default.put(key, new Response(String(left), { headers: { "cache-control": "max-age=15" } }));
+    return left;
+  } catch { return null; }
+}
+
 async function onRequestGet({ env }) {
   try { return json({ left: Math.max(0, LIMIT - OFFLINE - (await sold(env))), refunds: REFUNDS }); }
   catch { return json({ error: "unavailable" }, 502); }
@@ -271,12 +283,16 @@ export default {
       const home = path === "/" || path === "/index.html" ? request : new Request(new URL("/", request.url), request);
       const c = await closedFor(request, env);
       if (c && !c.admin) return gatePage(c.mode);
-      if (!c) { if (home !== request) return env.ASSETS.fetch(home); }
-      else {   // the admin sees the real site, with a note that visitors don't
-        const r = await env.ASSETS.fetch(home), page = await r.text();
+      // the copies left go into the page itself, so "1x left" / "Sold out" show the moment it loads
+      const [r, left] = await Promise.all([env.ASSETS.fetch(home), leftNow(env)]);
+      if (!r.ok) return r;
+      let page = await r.text();
+      if (left !== null) page = page.replace("<script>", `<script>window.BTW_LEFT=${left};</script><script>`);
+      if (c) {   // the admin sees the real site, with a note that visitors don't
         const note = `<a href="/admin" style="position:fixed;left:15px;bottom:15px;z-index:9">${c.mode === "locked" ? "Locked" : "Maintenance"} on</a>`;
-        return html(page.replace("</body>", note + "</body>"));
+        page = page.replace("</body>", note + "</body>");
       }
+      return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
     // newsletter: one list for the signup page and the checkout tick box, stored in the NEWS key-value store
     if (pathname === "/api/newsletter") {
