@@ -3,6 +3,9 @@
 // Needs two settings in Cloudflare (Settings → Variables and Secrets):
 //   STRIPE_SECRET_KEY       (secret)  sk_live_… or sk_test_…
 //   STRIPE_PUBLISHABLE_KEY  (plain)   pk_live_… or pk_test_…
+// The demo checkout (/demo, admin only) needs two more; only test keys are accepted there:
+//   STRIPE_TEST_SECRET_KEY       (secret)  sk_test_…
+//   STRIPE_TEST_PUBLISHABLE_KEY  (plain)   pk_test_…
 
 const ITEM = "btw-cd";
 const NAME = "bringthewaterbacktothevalley CD";
@@ -95,6 +98,10 @@ async function onRequestGet({ env }) {
 async function onRequestPost({ request, env }) {
   if (!env.STRIPE_SECRET_KEY || !env.STRIPE_PUBLISHABLE_KEY) return json({ error: "not_configured" }, 500);
   let b; try { b = await request.json(); } catch { return json({ error: "bad_request" }, 400); }
+  // a demo page must never reach the live payment code, and a real page never the demo one
+  const demo = await demoOn(request, env);
+  if ((b.demo === true) !== demo) return json({ error: "demo_mismatch" }, 409);
+  if (demo) env = demoEnv(env);
   const s = k => String(b[k] ?? "").trim().slice(0, 200);
   const d = { email: s("email"), name: s("name"), phone: s("phone").slice(0, 30), news: b.news === true, line1: s("line1"), line2: s("line2"), city: s("city"), postal: s("postal"), country: s("country").toUpperCase() };
   if (!/^\S+@\S+\.\S+$/.test(d.email) || !d.name || d.phone.replace(/\D/g, "").length < 6 || !d.line1 || !d.city || !d.postal || !/^[A-Z]{2}$/.test(d.country))
@@ -102,7 +109,7 @@ async function onRequestPost({ request, env }) {
   if (d.country !== "CZ") return json({ error: "country" }, 400);   // ships within the Czech Republic only
 
   const qty = Math.min(MAXQ, Math.max(1, parseInt(b.qty, 10) || 1));
-  try {
+  if (!demo) try {
     const { left, free } = await available(env, d.email);
     if (qty > left) return json({ error: "sold_out", left }, 409);
     if (qty > free) return json({ error: "held", left }, 409);   // the rest are in someone else's unfinished checkout
@@ -153,6 +160,17 @@ async function passOk(env, kind, extra, t) {
 }
 const setCookie = (name, value, days) => `${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${Math.round(days * 86400)}`;
 const isAdmin = (req, env) => passOk(env, "admin", "", cookieOf(req, "btw_admin"));
+// demo checkout: the real checkout on Stripe's test keys, so nothing is charged and the sold-out count is untouched.
+// Works only in a browser that is logged in as admin and has opened /demo; everyone else keeps seeing the live site.
+const DEMO_LEFT = 10;
+const demoReady = env => /^sk_test_/.test(env.STRIPE_TEST_SECRET_KEY || "") && /^pk_test_/.test(env.STRIPE_TEST_PUBLISHABLE_KEY || "");
+const demoEnv = env => ({ STRIPE_SECRET_KEY: env.STRIPE_TEST_SECRET_KEY, STRIPE_PUBLISHABLE_KEY: env.STRIPE_TEST_PUBLISHABLE_KEY });
+const demoOn = async (req, env) => cookieOf(req, "btw_demo") === "1" && demoReady(env) && (await isAdmin(req, env));
+async function demoSwitch(request, env, on) {
+  if (on && !(await isAdmin(request, env))) return new Response(null, { status: 302, headers: { location: "/admin", "cache-control": "no-store" } });
+  if (on && !demoReady(env)) return html(SHELL(`<p>Stripe test keys not set in Cloudflare yet</p><p><a href="/admin">Back</a></p>`, ""), 503);
+  return new Response(null, { status: 302, headers: { location: on ? "/" : "/admin", "cache-control": "no-store", "set-cookie": setCookie("btw_demo", on ? "1" : "", on ? 1 / 12 : 0) } });
+}
 const sameOrigin = req => req.headers.get("origin") === new URL(req.url).origin;
 const MODES = ["live", "maintenance", "locked"];
 async function siteState(env) {
@@ -232,6 +250,7 @@ function adminPage() {
   <form class="box" id="lock" novalidate hidden><label class="field"><input type="text" name="password" placeholder="visitor password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Visitor password"></label><button type="submit" class="add">Lock site</button></form>
   <span class="msg" id="said" role="status"></span>
   <div class="rows"><span id="count">Newsletter</span><button type="button" id="copy">Copy all</button></div>
+  <div class="rows"><a href="/demo">Demo checkout</a></div>
   <div class="rows"><a href="/">View site</a><button type="button" id="out">Log out</button></div>
 </div>`,
     `let S=null;const said=$("said");
@@ -306,6 +325,7 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname === "/admin" || pathname === "/admin/") return adminPage();
+    if (pathname === "/demo" || pathname === "/demo/off") return demoSwitch(request, env, pathname === "/demo");
     if (pathname.startsWith("/api/admin/")) return adminApi(request, env, pathname);
     if (pathname === "/api/unlock") return request.method === "POST" ? unlock(request, env) : json({ error: "method" }, 405);
     // the site itself: closed to visitors in maintenance or locked mode
@@ -316,11 +336,13 @@ export default {
       const c = await closedFor(request, env);
       if (c && !c.admin) return gatePage(c.mode);
       // the copies left go into the page itself, so "1x left" / "Sold out" show the moment it loads
-      const [r, left] = await Promise.all([env.ASSETS.fetch(home), leftNow(env)]);
+      const demo = await demoOn(request, env);
+      const [r, left] = await Promise.all([env.ASSETS.fetch(home), demo ? DEMO_LEFT : leftNow(env)]);
       if (!r.ok) return r;
       let page = await r.text();
-      if (left !== null) page = page.replace("<script>", `<script>window.BTW_LEFT=${left};</script><script>`);
-      if (c) {   // the admin sees the real site, with a note that visitors don't
+      if (left !== null) page = page.replace("<script>", `<script>window.BTW_LEFT=${left};${demo ? "window.BTW_DEMO=true;" : ""}</script><script>`);
+      if (demo) page = page.replace("</body>", `<a href="/demo/off" style="position:fixed;left:15px;bottom:15px;z-index:9">Demo, exit</a></body>`);
+      else if (c) {   // the admin sees the real site, with a note that visitors don't
         const note = `<a href="/admin" style="position:fixed;left:15px;bottom:15px;z-index:9">${c.mode === "locked" ? "Locked" : "Maintenance"} on</a>`;
         page = page.replace("</body>", note + "</body>");
       }
@@ -339,7 +361,7 @@ export default {
     }
     if (pathname === "/api/checkout") {
       if (request.method === "POST") { const c = await closedFor(request, env); if (c && !c.admin) return json({ error: "closed" }, 403); return onRequestPost({ request, env }); }
-      if (request.method === "GET") return onRequestGet({ env });
+      if (request.method === "GET") return (await demoOn(request, env)) ? json({ left: DEMO_LEFT, demo: true }) : onRequestGet({ env });
       return json({ error: "method" }, 405);
     }
     // Apple Pay checks this address to confirm the domain; the file is Stripe's own, passed through unchanged

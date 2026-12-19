@@ -457,7 +457,7 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
   const loadStripe=()=>window.Stripe?Promise.resolve():new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="https://js.stripe.com/v3/"; s.onload=ok; s.onerror=no; document.head.appendChild(s); });
   function fit(){ const pe=$("pe"); pe.parentNode.style.height=Math.ceil(pe.offsetHeight*.6875)+"px"; }   // the card fields are drawn at 16px and scaled to 11, like the other fields
   async function start(btn){
-    const d={qty,email:val("email"),name:val("name"),phone:val("phone"),news:f.news.checked,line1:val("line1"),line2:val("line2"),city:val("city"),postal:val("postal"),country:val("country")}, k=JSON.stringify(d);
+    const d={qty,email:val("email"),name:val("name"),phone:val("phone"),news:f.news.checked,line1:val("line1"),line2:val("line2"),city:val("city"),postal:val("postal"),country:val("country"),...(window.BTW_DEMO?{demo:true}:{})}, k=JSON.stringify(d);
     if(k!==sig){
       btn.disabled=true; msg.textContent="One moment";
       try{
@@ -499,7 +499,7 @@ const zoneOf=c=>c==="CZ"?"CZ":EU.includes(c)?"EU":"WORLD";
     const {error}=await stripe.confirmPayment({elements,confirmParams:{return_url:location.origin+urlOf("thanks")},redirect:"if_required"});
     b.disabled=false;
     if(error){ msg.textContent=error.message||"Payment didn't go through"; return; }
-    if(f.news.checked) subscribe(val("email"),"checkout").catch(()=>{});
+    if(f.news.checked&&!window.BTW_DEMO) subscribe(val("email"),"checkout").catch(()=>{});
     sig=""; f.reset(); f.country.value="CZ"; qty=1; quote(); reached=1; show(1); openView("thanks");
   }
   f.addEventListener("submit",e=>{ e.preventDefault(); finish(); });
